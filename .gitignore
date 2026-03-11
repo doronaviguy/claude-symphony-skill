@@ -1,0 +1,9 @@
+# OS
+.DS_Store
+
+# Secrets
+.env
+
+# Demo artifacts
+demo/*.gif
+demo/*.mp4
