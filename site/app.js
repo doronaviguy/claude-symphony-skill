@@ -359,7 +359,7 @@
 
       /* Build setup.sh command */
       var cmdLines = [
-        './skills/linear-worker/scripts/setup.sh \\',
+        './.agents/skills/linear-worker/scripts/setup.sh \\',
         '  --agents ' + state.connected.join(',') + ' \\',
         '  --builder ' + state.builder + ' \\',
         '  --reviewer ' + state.reviewer + ' \\'

@@ -1387,7 +1387,7 @@ $linear-worker pr-review #87 --reviewer claude</code></pre>
             <summary><code>linear.sh config</code> shows <code>apiKey: "unset"</code> or returns HTTP 401</summary>
             <div class="faq-answer">
               <p>
-                Verify that <code>.env</code> exists at your repository root and contains <code>LINEAR_API_KEY=lin_api_...</code>, or export <code>LINEAR_API_KEY</code> in your shell. Re-run <code>./skills/linear-worker/scripts/setup.sh</code> to validate the key against Linear's <code>viewer</code> endpoint.
+                Verify that <code>.env</code> exists at your repository root and contains <code>LINEAR_API_KEY=lin_api_...</code>, or export <code>LINEAR_API_KEY</code> in your shell. Re-run <code>./.agents/skills/linear-worker/scripts/setup.sh</code> to validate the key against Linear's <code>viewer</code> endpoint.
               </p>
             </div>
           </details>

@@ -1582,7 +1582,7 @@
 
   .install-cmd {
     font-family: var(--mono);
-    font-size: 15.2px;
+    font-size: 13.8px;
     font-weight: 600;
     color: #ffffff;
     letter-spacing: -0.015em;
@@ -2443,7 +2443,7 @@
     <div class="install-banner" id="s7-install">
       <div class="install-left">
         <span class="install-label">INSTALL &amp; CONNECT MULTIPLE AIs</span>
-        <div class="install-cmd"><span class="dollar">$</span>./install.sh --agent all &amp;&amp; ./skills/linear-worker/scripts/setup.sh</div>
+        <div class="install-cmd"><span class="dollar">$</span>./install.sh --agent all &amp;&amp; ./.agents/skills/linear-worker/scripts/setup.sh</div>
       </div>
       <div class="install-agents">
         <span class="ia-chip"><span class="ia-check">✓</span> Claude</span>
@@ -2618,7 +2618,7 @@
     if (applyScene('scene-2', t, 4.9, 12.2, 0.45, 0.42)) {
       const lt = t - 4.9; // local time 0..7.3
 
-      const cmdStr = './skills/linear-worker/scripts/setup.sh';
+      const cmdStr = './.agents/skills/linear-worker/scripts/setup.sh';
       const typedN = Math.floor(clamp((lt - 0.25) / 1.05) * cmdStr.length);
       $('s2-typed').textContent = cmdStr.slice(0, typedN);
       const blink = Math.floor(lt * 2.2) % 2 === 0;
