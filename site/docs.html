@@ -115,6 +115,7 @@
             <li data-nav-item data-keywords="onboarding setup.sh multi-agent detection builder reviewer auto-fix max-review-rounds install-agents non-interactive">
               <a class="docs-nav-link" href="#onboarding" data-section-link="onboarding">3. Multi-Agent Onboarding</a>
               <ul class="docs-nav-sublist">
+                <li data-nav-subitem data-keywords="linear api key signup account security personal"><a class="docs-nav-sublink" href="#linear-api-key">Create a Linear API Key</a></li>
                 <li data-nav-subitem data-keywords="setup.sh cli detection interactive session"><a class="docs-nav-sublink" href="#onboarding-interactive">Interactive Setup</a></li>
                 <li data-nav-subitem data-keywords="non-interactive scripted flags agents builder reviewer"><a class="docs-nav-sublink" href="#onboarding-scripted">Scripted Flags</a></li>
               </ul>
@@ -333,7 +334,7 @@ Tests:    25 passed, 0 failed</code></pre>
               <tr>
                 <td><strong>Linear API key</strong></td>
                 <td>Authenticates with your Linear workspace (starts with <code>lin_api_</code>)</td>
-                <td><a href="https://linear.app/settings/api" target="_blank" rel="noopener noreferrer">Linear Settings → API</a></td>
+                <td><a href="https://linear.app/settings/account/security/api-keys/new" target="_blank" rel="noopener noreferrer">Linear → New API Key</a> (<a href="#linear-api-key">guide</a>)</td>
               </tr>
             </tbody>
           </table>
@@ -435,6 +436,21 @@ cd claude-symphony-skill
           <li><code>.linear-worker.json</code> — Workspace slug, base branch, team/project metadata, workflow state UUIDs, connected agents, and PR review policy.</li>
           <li><code>.env</code> — Upserts <code>LINEAR_API_KEY=lin_api_...</code> with <code>chmod 600</code> while preserving all existing environment variables.</li>
         </ul>
+
+        <h3 id="linear-api-key">Create a Linear API Key <a class="heading-anchor" href="#linear-api-key" aria-label="Link to Create a Linear API Key">#</a></h3>
+        <div class="docs-callout docs-callout--tip">
+          <div class="docs-callout-title">New to Linear? Create a free account first</div>
+          <p>
+            If you do not have a Linear workspace yet, sign up free at <a href="https://linear.app/signup" target="_blank" rel="noopener noreferrer">linear.app/signup</a> and create a team (for example, <code>ENG</code>). You do not need to create a project board manually — <code>setup.sh --create-project</code> or <code>/linear-worker track</code> will create one for you automatically.
+          </p>
+        </div>
+        <p>Once you have a Linear account:</p>
+        <ol>
+          <li>Open <a href="https://linear.app/settings/account/security/api-keys/new" target="_blank" rel="noopener noreferrer"><strong>New Linear API Key</strong></a> (redirects to <code>https://linear.app/&lt;your-workspace&gt;/settings/account/security/api-keys/new</code>), or open <strong>Settings → Account → Security &amp; access → Personal API keys → New API key</strong>.</li>
+          <li>Name the key (e.g. <code>linear-worker</code>), grant access to read/write issues and projects, and click <strong>Create</strong>.</li>
+          <li>Copy the key immediately — it starts with <code>lin_api_</code> and is only displayed once.</li>
+          <li>Paste it when prompted by <code>setup.sh</code> (saved to gitignored <code>.env</code> with <code>chmod 600</code>), or export <code>LINEAR_API_KEY</code> in your shell.</li>
+        </ol>
 
         <h3 id="onboarding-interactive">Interactive Onboarding Session <a class="heading-anchor" href="#onboarding-interactive" aria-label="Link to Interactive Setup">#</a></h3>
         <div class="code-label"><span>Running setup.sh interactively</span><span>terminal</span></div>

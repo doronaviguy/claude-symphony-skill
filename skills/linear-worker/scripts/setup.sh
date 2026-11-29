@@ -384,7 +384,8 @@ main() {
     if [ "$non_interactive" -eq 1 ] || [ ! -t 0 ]; then
       die "LINEAR_API_KEY is required. Pass --api-key, export LINEAR_API_KEY, or add it to ${env_file}"
     fi
-    info "Create a Linear API key at: https://linear.app/settings/api"
+    info "Need a Linear account? Sign up free at: https://linear.app/signup"
+    info "Create a Linear API key at: https://linear.app/settings/account/security/api-keys/new"
     printf 'Enter your LINEAR_API_KEY: '
     stty -echo 2>/dev/null || true
     IFS= read -r api_key || true

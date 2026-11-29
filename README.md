@@ -58,7 +58,7 @@ Connecting two or more agents in `setup.sh` enables automatic cross-model PR rev
 | [`jq`](https://jqlang.github.io/jq/) | Parses Linear responses and safely builds GraphQL JSON | `brew install jq` |
 | `curl` | Talks to the Linear GraphQL API | Built-in on macOS and Linux |
 
-You also need a [Linear API key](https://linear.app/settings/api) (starts with `lin_api_`).
+You also need a Linear account and a personal API key (starts with `lin_api_`) — see [Create a Linear API Key](#2-create-a-linear-api-key) below.
 
 ### 1. Install the Skill
 
@@ -96,9 +96,20 @@ Useful installer options:
 ./install.sh --agent all --scope project --target /path/to/your-repo --uninstall
 ```
 
-### 2. Onboarding: Connect Linear & Multiple AIs (`setup.sh`)
+### 2. Create a Linear API Key
 
-Create a personal API key in [Linear Settings → API](https://linear.app/settings/api), then run the bundled setup script from your target repository:
+**Don't have a Linear account yet?**
+1. Sign up for a free workspace at [linear.app/signup](https://linear.app/signup) and create a team (for example, `ENG`).
+2. You do not need to create a project board manually — `setup.sh --create-project` or `/linear-worker track` can create one for you automatically.
+
+**Already have a Linear account (or just created one)?**
+1. Open [New Linear API Key](https://linear.app/settings/account/security/api-keys/new) (which redirects to `https://linear.app/<your-workspace>/settings/account/security/api-keys/new`), or navigate to **Settings → Account → Security & access → Personal API keys → New API key**.
+2. Enter a label (such as `linear-worker`), choose permissions (full workspace access or read/write issues & projects), and click **Create**.
+3. Copy the key right away (it starts with `lin_api_` and is only shown once). Keep it local — never commit it to git.
+
+### 3. Onboarding: Connect Linear & Multiple AIs (`setup.sh`)
+
+Run the bundled setup script from your target repository and paste your `lin_api_...` key when prompted (or add `LINEAR_API_KEY=lin_api_...` to `.env` beforehand):
 
 ```bash
 # Path depends on where you installed the skill (.agents/skills/... or .claude/skills/...)
@@ -157,7 +168,7 @@ Two gitignored files are created at your repository root:
 
 Passing `--reviewer none` disables automatic PR review if you only run a single agent. Make sure `.env` and `.linear-worker.json` are listed in your repository's `.gitignore` (see [`.env.example`](.env.example)).
 
-### 3. Run It
+### 4. Run It
 
 Start any connected agent in your repository and invoke `linear-worker`:
 
