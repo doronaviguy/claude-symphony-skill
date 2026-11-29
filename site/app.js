@@ -468,10 +468,35 @@
     });
   }
 
+  /* ---------- 7. Plugin Store Install Switcher ---------- */
+  function initStoreTabs() {
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('.store-tab[data-store-cmd]'));
+    var cmdEl = document.getElementById('store-install-cmd');
+    var promptEl = document.getElementById('store-prompt-sym');
+    var copyBtn = document.getElementById('store-copy-btn');
+    if (!tabs.length || !cmdEl || !copyBtn) return;
+
+    tabs.forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        var cmd = tab.getAttribute('data-store-cmd') || '';
+        var sym = tab.getAttribute('data-store-prompt') || '$';
+        tabs.forEach(function (t) {
+          var active = t === tab;
+          t.classList.toggle('is-active', active);
+          t.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        cmdEl.textContent = cmd;
+        if (promptEl) promptEl.textContent = sym;
+        copyBtn.setAttribute('data-copy', cmd);
+      });
+    });
+  }
+
   /* ---------- Boot ---------- */
   function boot() {
     initThemeToggle();
     initMobileNav();
+    initStoreTabs();
     initCopyButtons();
     initVideoChapters();
     initPairingStudio();

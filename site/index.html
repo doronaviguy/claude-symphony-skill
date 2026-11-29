@@ -98,9 +98,29 @@
             </svg>
           </a>
 
-          <div class="install-pill">
-            <code><span class="prompt-sym">$</span>npx skills add doronaviguy/claude-symphony-skill --skill linear-worker</code>
-            <button type="button" class="copy-btn" data-copy="npx skills add doronaviguy/claude-symphony-skill --skill linear-worker" aria-label="Copy quick-install command">Copy</button>
+          <a href="https://skills.sh/doronaviguy/claude-symphony-skill" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">
+            skills.sh Listing ↗
+          </a>
+        </div>
+
+        <div class="store-install-box" aria-label="Install from plugin stores and skill registries">
+          <div class="store-tabs" role="tablist" aria-label="Choose plugin store">
+            <button type="button" class="store-tab is-active" role="tab" aria-selected="true"
+              data-store-cmd="npx skills add doronaviguy/claude-symphony-skill --skill linear-worker"
+              data-store-prompt="$">Vercel skills.sh</button>
+            <button type="button" class="store-tab" role="tab" aria-selected="false"
+              data-store-cmd="/plugin install linear-worker --marketplace doronaviguy/claude-symphony-skill"
+              data-store-prompt=">">Claude Code Plugin</button>
+            <button type="button" class="store-tab" role="tab" aria-selected="false"
+              data-store-cmd="codex plugin marketplace add doronaviguy/claude-symphony-skill &amp;&amp; codex plugin add linear-worker@linear-worker-marketplace"
+              data-store-prompt="$">Codex Plugin</button>
+            <button type="button" class="store-tab" role="tab" aria-selected="false"
+              data-store-cmd="agy plugin install https://github.com/doronaviguy/claude-symphony-skill"
+              data-store-prompt="$">Antigravity Plugin</button>
+          </div>
+          <div class="install-pill install-pill--store">
+            <code><span class="prompt-sym" id="store-prompt-sym">$</span><span id="store-install-cmd">npx skills add doronaviguy/claude-symphony-skill --skill linear-worker</span></code>
+            <button type="button" class="copy-btn" id="store-copy-btn" data-copy="npx skills add doronaviguy/claude-symphony-skill --skill linear-worker" aria-label="Copy install command">Copy</button>
           </div>
         </div>
 
@@ -287,6 +307,11 @@
             <div class="studio-pairing-banner" id="studio-dispatch">
               <span>Read-only review CLI:</span>
               <code id="studio-dispatch-cmd">codex exec -s read-only -o &lt;out&gt; -</code>
+            </div>
+
+            <div class="studio-pairing-banner studio-key-note">
+              <span>Linear API key:</span>
+              <span>New to Linear? <a href="https://linear.app/signup" target="_blank" rel="noopener noreferrer">Sign up free</a>, then create a personal key at <a href="https://linear.app/settings/account/security/api-keys/new" target="_blank" rel="noopener noreferrer">Linear API Keys ↗</a> (<a href="docs.html#linear-api-key">step-by-step guide</a>).</span>
             </div>
           </div>
 

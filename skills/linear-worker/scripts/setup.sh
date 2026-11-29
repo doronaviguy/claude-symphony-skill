@@ -790,7 +790,11 @@ main() {
     info "  PR Reviewer:     disabled"
   fi
   if [ "$install_agents" -eq 0 ]; then
-    info "  Install agents:  ./install.sh --agent ${connected_csv} --scope project --target \"${PWD}\""
+    if [ -n "$install_sh_path" ]; then
+      info "  Install agents:  ./install.sh --agent ${connected_csv} --scope project --target \"${PWD}\""
+    else
+      info "  Install agents:  npx skills add doronaviguy/claude-symphony-skill --skill linear-worker"
+    fi
   fi
   if [ -f "${repo_root}/.gitignore" ]; then
     if ! grep -qxF ".env" "${repo_root}/.gitignore" 2>/dev/null || ! grep -qxF ".linear-worker.json" "${repo_root}/.gitignore" 2>/dev/null; then

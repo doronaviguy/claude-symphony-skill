@@ -1728,7 +1728,7 @@
           </div>
 
           <div id="s2-api" style="margin-top: 8px; opacity: 0;">
-            <span class="t-ok">✓</span> <span class="t-dim">Linear API connected · team</span> <span class="t-bold">ENG</span> <span class="t-muted">(Engineering)</span>
+            <span class="t-ok">✓</span> <span class="t-dim">Linear API key verified · team</span> <span class="t-bold">ENG</span> <span class="t-muted">(linear.app/settings/account/security/api-keys/new)</span>
           </div>
           <div id="s2-scan" style="margin-top: 2px; opacity: 0;">
             <span class="t-blue">●</span> <span class="t-dim">Detecting installed coding agents on PATH...</span>
@@ -2400,14 +2400,23 @@
 
       <div class="uc-card featured" id="uc-1">
         <div class="uc-top">
-          <span class="uc-name">Multi-Agent Onboarding</span>
-          <span class="uc-tag">Setup</span>
+          <span class="uc-name">Track Conversation</span>
+          <span class="uc-tag">Auto-Board</span>
         </div>
-        <span class="uc-cmd">setup.sh --agents claude,codex,antigravity</span>
-        <div class="uc-desc">Auto-detects installed CLIs, assigns builder &amp; reviewer roles, and writes .linear-worker.json.</div>
+        <span class="uc-cmd">/linear-worker track</span>
+        <div class="uc-desc">Creates a Linear board if none exists, updates a matching ticket, or files a new one from chat.</div>
       </div>
 
       <div class="uc-card" id="uc-2">
+        <div class="uc-top">
+          <span class="uc-name">Multi-Agent Onboarding</span>
+          <span class="uc-tag">Setup</span>
+        </div>
+        <span class="uc-cmd">./.agents/skills/linear-worker/scripts/setup.sh</span>
+        <div class="uc-desc">Auto-detects installed CLIs, assigns builder &amp; reviewer roles, and writes .linear-worker.json.</div>
+      </div>
+
+      <div class="uc-card" id="uc-3">
         <div class="uc-top">
           <span class="uc-name">Auto-pick</span>
         </div>
@@ -2415,7 +2424,7 @@
         <div class="uc-desc">Grabs the highest-priority Todo issue and ships a tested, reviewed PR completely hands-off.</div>
       </div>
 
-      <div class="uc-card" id="uc-3">
+      <div class="uc-card" id="uc-4">
         <div class="uc-top">
           <span class="uc-name">Parallel Batch</span>
         </div>
@@ -2423,34 +2432,26 @@
         <div class="uc-desc">Spawns isolated git worktrees concurrently so multiple Linear tickets ship in parallel.</div>
       </div>
 
-      <div class="uc-card" id="uc-4">
+      <div class="uc-card" id="uc-5">
         <div class="uc-top">
           <span class="uc-name">Rapid Bugfix</span>
         </div>
-        <span class="uc-cmd">/linear-worker ENG-204</span>
-        <div class="uc-desc">Jump straight to a bug ticket, reproduce it, fix it, and lock in a regression test.</div>
-      </div>
-
-      <div class="uc-card" id="uc-5">
-        <div class="uc-top">
-          <span class="uc-name">PR Review Follow-up</span>
-        </div>
-        <span class="uc-cmd">/linear-worker review ENG-142</span>
-        <div class="uc-desc">Checks out the existing PR branch in a worktree, addresses review comments, and pushes fixes.</div>
+        <span class="uc-cmd">/linear-worker bugfix ENG-204</span>
+        <div class="uc-desc">Jump straight to a bug ticket, write a failing regression test first, fix it, and ship PR.</div>
       </div>
     </div>
 
     <div class="install-banner" id="s7-install">
       <div class="install-left">
-        <span class="install-label">INSTALL &amp; CONNECT MULTIPLE AIs</span>
-        <div class="install-cmd"><span class="dollar">$</span>./install.sh --agent all &amp;&amp; ./.agents/skills/linear-worker/scripts/setup.sh</div>
+        <span class="install-label">SKILLS.SH · CLAUDE PLUGIN · CODEX PLUGIN · ANTIGRAVITY</span>
+        <div class="install-cmd"><span class="dollar">$</span>npx skills add doronaviguy/claude-symphony-skill --skill linear-worker</div>
       </div>
       <div class="install-agents">
+        <span class="ia-chip"><span class="ia-check">✓</span> skills.sh</span>
         <span class="ia-chip"><span class="ia-check">✓</span> Claude</span>
         <span class="ia-chip"><span class="ia-check">✓</span> Codex</span>
         <span class="ia-chip"><span class="ia-check">✓</span> Antigravity</span>
-        <span class="ia-chip"><span class="ia-check">✓</span> OpenCode</span>
-        <span class="ia-chip"><span class="ia-check">✓</span> Pi</span>
+        <span class="ia-chip"><span class="ia-check">✓</span> OpenCode · Pi</span>
       </div>
     </div>
   </section>
