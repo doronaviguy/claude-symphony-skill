@@ -11,7 +11,11 @@ Built on the [Agent Skills open standard](https://agentskills.io), so one skill 
 </p>
 
 <p align="center">
-  <a href="demo/linear-worker-demo.mp4"><strong>Watch the full 1080p HD demo (MP4, 46.5s)</strong></a>
+  <a href="https://doronaviguy.github.io/claude-symphony-skill/"><strong>Website</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://doronaviguy.github.io/claude-symphony-skill/docs.html"><strong>Documentation</strong></a>
+  &nbsp;·&nbsp;
+  <a href="demo/linear-worker-demo.mp4"><strong>Watch 1080p HD demo (MP4, 46.5s)</strong></a>
   &nbsp;·&nbsp;
   <a href="demo/poster.png">Poster frame</a>
 </p>
@@ -426,6 +430,13 @@ Tests:    25 passed, 0 failed
 ├── .claude/skills/linear-worker -> ../../skills/linear-worker
 ├── install.sh                   # Multi-agent project/global installer
 ├── tests/test_skill.sh          # Automated verification suite
+├── site/                        # Website & documentation hub (GitHub Pages)
+│   ├── index.html               # Landing page, HD demo player & pairing configurator
+│   ├── docs.html                # Full 9-section searchable documentation hub
+│   ├── styles.css               # Shared design system (dark-first + light theme)
+│   ├── docs.css                 # Documentation 3-column layout & search styling
+│   └── app.js                   # Theme toggle, copy buttons & interactive widgets
+├── .github/workflows/pages.yml  # GitHub Pages build & deploy workflow
 └── demo/
     ├── linear-worker-demo.mp4   # Full 1080p HD demo video (46.5s)
     ├── linear-worker-demo.gif   # Inline README preview GIF

@@ -1,0 +1,1682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Documentation — linear-worker</title>
+  <meta name="description" content="Complete documentation for linear-worker: multi-agent installation, onboarding, cross-model PR review, workflow modes, CLI reference, per-agent guides, configuration, and troubleshooting.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script>(function(){try{var t=localStorage.getItem('lw-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();</script>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="docs.css">
+  <script src="app.js" defer></script>
+</head>
+<body class="docs-page">
+  <header class="site-header" id="top">
+    <div class="container container--wide site-header-inner">
+      <a class="brand" href="index.html" aria-label="linear-worker home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <rect x="2" y="2" width="20" height="20" rx="5.5" fill="rgba(129,140,248,0.18)" stroke="currentColor" stroke-width="1.5" style="color:var(--accent)"/>
+            <path d="M7.5 16.5L16.5 7.5M7.5 11.4L11.4 7.5M12.6 16.5L16.5 12.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span>linear-worker</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary">
+        <a href="index.html">Home</a>
+        <a href="index.html#pipeline">Features</a>
+        <a href="index.html#pairing">Cross-Model Review</a>
+        <a href="index.html#use-cases">Use Cases</a>
+        <a href="docs.html" class="is-active" aria-current="page">Docs</a>
+        <a href="https://github.com/doronaviguy/claude-symphony-skill" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      </nav>
+
+      <div class="site-header-actions">
+        <button type="button" class="icon-btn theme-toggle" data-theme-toggle aria-label="Toggle color theme" title="Toggle color theme">
+          <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+
+        <button type="button" class="icon-btn nav-toggle" data-nav-toggle aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="mobile-nav">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile navigation">
+      <a href="index.html">Home</a>
+      <a href="index.html#pipeline">Features</a>
+      <a href="index.html#pairing">Cross-Model Review</a>
+      <a href="index.html#use-cases">Use Cases</a>
+      <a href="docs.html" class="is-active" aria-current="page">Docs</a>
+      <a href="https://github.com/doronaviguy/claude-symphony-skill" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </nav>
+  </header>
+
+  <div class="docs-mobile-bar">
+    <button type="button" class="docs-drawer-btn" id="docs-drawer-open" aria-controls="docs-sidebar" aria-expanded="false">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M4 6h16M4 12h10M4 18h14"/>
+      </svg>
+      <span>Docs Menu</span>
+    </button>
+    <span class="docs-mobile-current" id="docs-mobile-current">Overview &amp; Architecture</span>
+  </div>
+
+  <div class="docs-sidebar-backdrop" id="docs-sidebar-backdrop" aria-hidden="true"></div>
+
+  <div class="container container--wide docs-shell">
+    <!-- Left Sticky Sidebar -->
+    <aside class="docs-sidebar" id="docs-sidebar" aria-label="Documentation navigation">
+      <div class="docs-sidebar-header">
+        <span class="docs-sidebar-header-title">Documentation</span>
+        <button type="button" class="docs-sidebar-close" id="docs-drawer-close" aria-label="Close documentation menu">✕</button>
+      </div>
+
+      <div class="docs-search-wrap" id="docs-search-wrap">
+        <svg class="docs-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"/>
+          <path d="m21 21-4.3-4.3"/>
+        </svg>
+        <input type="search" class="docs-search-input" id="docs-search" placeholder="Filter docs..." aria-label="Filter documentation sections" autocomplete="off" spellcheck="false">
+        <kbd class="docs-search-kbd" aria-hidden="true">/</kbd>
+        <button type="button" class="docs-search-clear" id="docs-search-clear" aria-label="Clear filter">×</button>
+      </div>
+      <div class="docs-search-status" id="docs-search-status" aria-live="polite"></div>
+
+      <nav id="docs-sidebar-nav" aria-label="Documentation sections">
+        <div class="docs-nav-group" data-nav-group>
+          <div class="docs-nav-group-title">Getting Started</div>
+          <ul class="docs-nav-list">
+            <li data-nav-item data-keywords="overview architecture worktree safety guarantees lifecycle pipeline main conversation">
+              <a class="docs-nav-link is-active" href="#overview" data-section-link="overview">1. Overview &amp; Architecture</a>
+              <ul class="docs-nav-sublist">
+                <li data-nav-subitem data-keywords="architecture worktree isolation main conversation"><a class="docs-nav-sublink" href="#architecture-flow">Worktree Lifecycle</a></li>
+                <li data-nav-subitem data-keywords="safety guarantees force push secrets graphql jq"><a class="docs-nav-sublink" href="#safety-guarantees">Safety Guarantees</a></li>
+              </ul>
+            </li>
+            <li data-nav-item data-keywords="installation install prerequisites npx skills add install.sh paths symlinks project global">
+              <a class="docs-nav-link" href="#installation" data-section-link="installation">2. Installation</a>
+              <ul class="docs-nav-sublist">
+                <li data-nav-subitem data-keywords="prerequisites git gh jq curl linear api key"><a class="docs-nav-sublink" href="#prerequisites">Prerequisites</a></li>
+                <li data-nav-subitem data-keywords="npx skills add install.sh flags copy symlink dry-run uninstall"><a class="docs-nav-sublink" href="#install-methods">Install Methods</a></li>
+                <li data-nav-subitem data-keywords="project global paths discovery claude codex antigravity opencode pi"><a class="docs-nav-sublink" href="#install-paths">Project &amp; Global Paths</a></li>
+              </ul>
+            </li>
+            <li data-nav-item data-keywords="onboarding setup.sh multi-agent detection builder reviewer auto-fix max-review-rounds install-agents non-interactive">
+              <a class="docs-nav-link" href="#onboarding" data-section-link="onboarding">3. Multi-Agent Onboarding</a>
+              <ul class="docs-nav-sublist">
+                <li data-nav-subitem data-keywords="setup.sh cli detection interactive session"><a class="docs-nav-sublink" href="#onboarding-interactive">Interactive Setup</a></li>
+                <li data-nav-subitem data-keywords="non-interactive scripted flags agents builder reviewer"><a class="docs-nav-sublink" href="#onboarding-scripted">Scripted Flags</a></li>
+              </ul>
+            </li>
+          </ul>
+        </div>
+
+        <div class="docs-nav-group" data-nav-group>
+          <div class="docs-nav-group-title">Core Workflows</div>
+          <ul class="docs-nav-list">
+            <li data-nav-item data-keywords="cross-model pr review second model review.sh auto-fix pairings read-only exit codes self-review fallback pr-review">
+              <a class="docs-nav-link" href="#cross-model-review" data-section-link="cross-model-review">4. Cross-Model PR Review</a>
+              <ul class="docs-nav-sublist">
+                <li data-nav-subitem data-keywords="handoff auto-fix loop distinct reviewer"><a class="docs-nav-sublink" href="#review-handoff">Handoff &amp; Auto-Fix Loop</a></li>
+                <li data-nav-subitem data-keywords="agent pairings read-only cli dispatch commands"><a class="docs-nav-sublink" href="#review-pairings">Pairings &amp; CLI Dispatch</a></li>
+                <li data-nav-subitem data-keywords="exit codes 0 2 1 github self-review fallback comment"><a class="docs-nav-sublink" href="#review-exit-codes">Exit Codes &amp; Fallback</a></li>
+                <li data-nav-subitem data-keywords="on-demand pr-review modifiers with-review no-review"><a class="docs-nav-sublink" href="#review-on-demand">On-Demand &amp; Modifiers</a></li>
+              </ul>
+            </li>
+            <li data-nav-item data-keywords="workflow modes use cases interactive auto-pick go specific ticket parallel batch bugfix hotfix pr-review follow-up plan dry-run filtered queue">
+              <a class="docs-nav-link" href="#workflows" data-section-link="workflows">5. Workflow Modes</a>
+              <ul class="docs-nav-sublist">
+                <li data-nav-subitem data-keywords="modes summary table all 9 modes"><a class="docs-nav-sublink" href="#modes-matrix">All 9 Modes Matrix</a></li>
+                <li data-nav-subitem data-keywords="interactive auto specific batch bugfix hotfix review plan filtered"><a class="docs-nav-sublink" href="#modes-examples">Commands &amp; Walkthroughs</a></li>
+              </ul>
+            </li>
+          </ul>
+        </div>
+
+        <div class="docs-nav-group" data-nav-group>
+          <div class="docs-nav-group-title">Reference</div>
+          <ul class="docs-nav-list">
+            <li data-nav-item data-keywords="cli reference linear.sh setup.sh review.sh install.sh subcommands flags options">
+              <a class="docs-nav-link" href="#cli-reference" data-section-link="cli-reference">6. CLI Reference</a>
+              <ul class="docs-nav-sublist">
+                <li data-nav-subitem data-keywords="linear.sh whoami teams projects states issues issue set-state comment create-issue config"><a class="docs-nav-sublink" href="#cli-linear">linear.sh</a></li>
+                <li data-nav-subitem data-keywords="setup.sh flags api-key team project agents builder reviewer"><a class="docs-nav-sublink" href="#cli-setup">setup.sh</a></li>
+                <li data-nav-subitem data-keywords="review.sh flags issue builder reviewer model post-github post-linear dry-run format"><a class="docs-nav-sublink" href="#cli-review">review.sh</a></li>
+                <li data-nav-subitem data-keywords="install.sh flags agent scope target copy symlink dry-run uninstall"><a class="docs-nav-sublink" href="#cli-install">install.sh</a></li>
+              </ul>
+            </li>
+            <li data-nav-item data-keywords="per-agent guides claude code openai codex google antigravity opencode pi discovery invocation isolation">
+              <a class="docs-nav-link" href="#agents" data-section-link="agents">7. Per-Agent Guides</a>
+              <ul class="docs-nav-sublist">
+                <li data-nav-subitem data-keywords="claude code agent tool worktree"><a class="docs-nav-sublink" href="#agent-claude">Claude Code</a></li>
+                <li data-nav-subitem data-keywords="openai codex cli spawn_agent"><a class="docs-nav-sublink" href="#agent-codex">OpenAI Codex CLI</a></li>
+                <li data-nav-subitem data-keywords="google antigravity agy invoke_subagent"><a class="docs-nav-sublink" href="#agent-antigravity">Google Antigravity</a></li>
+                <li data-nav-subitem data-keywords="opencode skill tool"><a class="docs-nav-sublink" href="#agent-opencode">OpenCode</a></li>
+                <li data-nav-subitem data-keywords="pi coding agent pi.dev"><a class="docs-nav-sublink" href="#agent-pi">Pi</a></li>
+              </ul>
+            </li>
+            <li data-nav-item data-keywords="configuration customization .linear-worker.json schema agents review .env environment overrides skill.md">
+              <a class="docs-nav-link" href="#configuration" data-section-link="configuration">8. Configuration</a>
+              <ul class="docs-nav-sublist">
+                <li data-nav-subitem data-keywords="linear-worker.json schema agents review states"><a class="docs-nav-sublink" href="#config-json">.linear-worker.json Schema</a></li>
+                <li data-nav-subitem data-keywords="env environment overrides variables"><a class="docs-nav-sublink" href="#config-env">.env &amp; Overrides</a></li>
+                <li data-nav-subitem data-keywords="customizing skill.md agents.md claude.md"><a class="docs-nav-sublink" href="#config-customize">Customizing SKILL.md</a></li>
+              </ul>
+            </li>
+            <li data-nav-item data-keywords="troubleshooting faq auth 401 self-review state naming push conflict stale worktree cli detection tests">
+              <a class="docs-nav-link" href="#troubleshooting" data-section-link="troubleshooting">9. Troubleshooting &amp; FAQ</a>
+            </li>
+          </ul>
+        </div>
+      </nav>
+
+      <div class="docs-nav-empty" id="docs-nav-empty">
+        No documentation sections matched <strong id="docs-nav-empty-query"></strong>. Try terms like <code>review.sh</code>, <code>worktree</code>, <code>codex</code>, or <code>batch</code>.
+      </div>
+    </aside>
+
+    <!-- Main Documentation Content -->
+    <main class="docs-main" id="docs-content">
+      <div class="docs-hero">
+        <div class="docs-eyebrow">
+          <span class="badge badge-accent">Agent Skills Standard</span>
+          <span class="badge badge-emerald">v2.1.0 · 5 Agents</span>
+        </div>
+        <h1>linear-worker Documentation</h1>
+        <p class="docs-hero-lead">
+          Everything you need to install, configure, and run <code>linear-worker</code> across <strong>Claude Code</strong>, <strong>OpenAI Codex CLI</strong>, <strong>Google Antigravity</strong>, <strong>OpenCode</strong>, and <strong>Pi</strong> — from isolated git worktree execution to automated second-model PR reviews.
+        </p>
+        <div class="docs-quick-links">
+          <a class="btn btn-primary btn-sm" href="#installation">Install in 60s</a>
+          <a class="btn btn-secondary btn-sm" href="#cross-model-review">Cross-Model PR Review</a>
+          <a class="btn btn-secondary btn-sm" href="#cli-reference">CLI Reference</a>
+          <a class="btn btn-ghost btn-sm" href="index.html">← Back to Landing Page</a>
+        </div>
+      </div>
+
+      <!-- =================================================================
+           1. Overview & Architecture
+           ================================================================= -->
+      <section class="docs-section" id="overview" data-section-title="Overview & Architecture">
+        <span class="docs-section-num">Section 01</span>
+        <h2>Overview &amp; Architecture <a class="heading-anchor" href="#overview" aria-label="Link to Overview & Architecture">#</a></h2>
+        <p>
+          <code>linear-worker</code> is a single canonical skill at <code>skills/linear-worker/SKILL.md</code> built on the <a href="https://agentskills.io" target="_blank" rel="noopener noreferrer">Agent Skills open standard</a>. Instead of forcing you to stash work, switch branches, wait on tests, and manually update Linear, it separates triage from implementation and adds an optional independent second-model PR review gate before a human teammate ever opens the pull request.
+        </p>
+
+        <h3 id="architecture-flow">Main Conversation vs. Isolated Worktree <a class="heading-anchor" href="#architecture-flow" aria-label="Link to Worktree Lifecycle">#</a></h3>
+        <p>
+          Your primary checkout stays completely clean from start to finish. Triage, issue selection, and Linear status transitions are orchestrated by the main conversation, while all code edits, dependency installs, test runs, commits, and PR creation happen inside an isolated git worktree branched directly off the latest <code>origin/&lt;base-branch&gt;</code>.
+        </p>
+
+        <div class="code-label"><span>Execution architecture</span><span>9-step lifecycle</span></div>
+        <pre><code>Main Conversation (your primary checkout stays untouched)
+  │
+  ├─ 1. scripts/linear.sh config &amp; issues    ──► Show table / auto-pick / plan
+  ├─ 2. scripts/linear.sh set-state inProgress
+  │
+  ▼
+Isolated Worktree Builder (native worktree subagent or git worktree add)
+  │
+  ├─ 3. Branch from latest origin/&lt;base-branch&gt; (feat/, fix/, or hotfix/)
+  ├─ 4. Read AGENTS.md / CLAUDE.md, implement strictly scoped changes
+  ├─ 5. Run tests, linter, typechecker (must pass; up to 3 fix attempts)
+  ├─ 6. Commit incrementally, git push -u origin &lt;branch&gt;, gh pr create
+  │
+  ▼
+Second-Model PR Reviewer (distinct read-only agent via scripts/review.sh)
+  │
+  ├─ 7. Audit diff vs Linear issue &amp; repo rules ──► Post GitHub + Linear review
+  │     └─ If REQUEST_CHANGES &amp; autoFix: builder fixes, re-tests, pushes,
+  │        and re-verifies (up to review.maxRounds, default 2)
+  │
+  ├─ 8. scripts/linear.sh set-state inReview + comment PR URL
+  └─ 9. Remove temporary worktree &amp; print completion summary</code></pre>
+
+        <p>Every finished ticket produces a structured summary so you can inspect the PR and review status at a glance:</p>
+
+        <div class="code-label"><span>Completion summary</span><span>stdout</span></div>
+        <pre><code>Linear Worker Complete
+━━━━━━━━━━━━━━━━━━━━━━━
+Issue:    ENG-142 — Add webhook signature verification
+Branch:   feat/ENG-142-add-webhook-signature-verification
+PR:       https://github.com/acme/api/pull/87
+Review:   Approved by codex (1 fix applied)
+Status:   In Review
+Tests:    25 passed, 0 failed</code></pre>
+
+        <h3 id="safety-guarantees">Safety Guarantees <a class="heading-anchor" href="#safety-guarantees" aria-label="Link to Safety Guarantees">#</a></h3>
+        <div class="docs-card-grid">
+          <div class="docs-mini-card">
+            <h4>Primary working tree untouched</h4>
+            <p>All edits, builds, and test runs execute inside an isolated worktree (native subagent worktree or <code>.worktrees/&lt;slug&gt;</code>).</p>
+          </div>
+          <div class="docs-mini-card">
+            <h4>Zero destructive git commands</h4>
+            <p>Never runs <code>git push --force</code>, <code>--force-with-lease</code>, <code>git reset --hard</code> on your checkout, or remote branch deletions.</p>
+          </div>
+          <div class="docs-mini-card">
+            <h4>Read-only second-model reviews</h4>
+            <p><code>scripts/review.sh</code> always dispatches the reviewer CLI in read-only / plan / no-tools mode so it can never alter files or commits.</p>
+          </div>
+          <div class="docs-mini-card">
+            <h4>Tests must pass before PR</h4>
+            <p>Retries failing checks up to 3 times. If still red, stops without opening a broken PR and preserves the worktree for inspection.</p>
+          </div>
+          <div class="docs-mini-card">
+            <h4>Zero secret leakage</h4>
+            <p><code>LINEAR_API_KEY</code>, <code>.env</code>, and <code>.linear-worker.json</code> are never echoed, logged, or staged. <code>linear.sh config</code> redacts the key.</p>
+          </div>
+          <div class="docs-mini-card">
+            <h4>Injection-safe GraphQL</h4>
+            <p>All GraphQL payloads in <code>scripts/linear.sh</code> are encoded with <code>jq -n --arg</code>, safely handling quotes, backticks, newlines, and <code>$()</code>.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           2. Installation
+           ================================================================= -->
+      <section class="docs-section" id="installation" data-section-title="Installation">
+        <span class="docs-section-num">Section 02</span>
+        <h2>Installation <a class="heading-anchor" href="#installation" aria-label="Link to Installation">#</a></h2>
+
+        <h3 id="prerequisites">Prerequisites <a class="heading-anchor" href="#prerequisites" aria-label="Link to Prerequisites">#</a></h3>
+        <p>All bundled shell scripts are POSIX/Bash 3.2+ compatible (running cleanly on macOS's default <code>/bin/bash</code> and modern Linux).</p>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Tool</th>
+                <th>Purpose</th>
+                <th>Install / Check</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1+ Coding Agents</strong></td>
+                <td>Runs the skill (connect 2+ to enable automated second-model PR reviews)</td>
+                <td><code>claude</code>, <code>codex</code>, <code>agy</code>, <code>opencode</code>, or <code>pi</code></td>
+              </tr>
+              <tr>
+                <td><code>git</code></td>
+                <td>Branching and <code>git worktree</code> isolation</td>
+                <td>Built-in / <code>brew install git</code></td>
+              </tr>
+              <tr>
+                <td><code>gh</code> (GitHub CLI)</td>
+                <td>Creates PRs, fetches diffs/threads, and posts PR reviews</td>
+                <td><code>brew install gh &amp;&amp; gh auth login</code></td>
+              </tr>
+              <tr>
+                <td><code>jq</code></td>
+                <td>Safely builds GraphQL JSON payloads and parses responses</td>
+                <td><code>brew install jq</code></td>
+              </tr>
+              <tr>
+                <td><code>curl</code></td>
+                <td>Calls the Linear GraphQL API</td>
+                <td>Built-in on macOS and Linux</td>
+              </tr>
+              <tr>
+                <td><strong>Linear API key</strong></td>
+                <td>Authenticates with your Linear workspace (starts with <code>lin_api_</code>)</td>
+                <td><a href="https://linear.app/settings/api" target="_blank" rel="noopener noreferrer">Linear Settings → API</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="install-methods">Install Methods <a class="heading-anchor" href="#install-methods" aria-label="Link to Install Methods">#</a></h3>
+
+        <h4>Option A — Cross-agent <code>skills</code> CLI (fastest)</h4>
+        <div class="code-label"><span>Project or global install via npx</span><span>bash</span></div>
+        <pre><code># Install into the current repository
+npx skills add doronaviguy/claude-symphony-skill --skill linear-worker
+
+# Or install globally across repositories
+npx skills add doronaviguy/claude-symphony-skill --skill linear-worker -g</code></pre>
+
+        <h4>Option B — Clone and run <code>./install.sh</code></h4>
+        <p>Use <code>install.sh</code> for full control over target agents, project vs. global scope, copy vs. symlink mode, dry-run previews, and clean uninstallation.</p>
+        <div class="code-label"><span>install.sh examples</span><span>bash</span></div>
+        <pre><code>git clone https://github.com/doronaviguy/claude-symphony-skill.git
+cd claude-symphony-skill
+
+# Install for all 5 agents into your target repository (default: --copy)
+./install.sh --agent all --scope project --target /path/to/your-repo
+
+# Install for specific agents only (comma-separated)
+./install.sh --agent claude,codex,antigravity --scope project --target /path/to/your-repo
+
+# Install globally using symlinks (stays in sync with git pull)
+./install.sh --agent claude,codex --scope global --symlink
+
+# Preview every planned file operation without writing anything
+./install.sh --agent all --scope project --target /path/to/your-repo --dry-run
+
+# Remove an installation cleanly (never deletes the canonical skills/ source)
+./install.sh --agent all --scope project --target /path/to/your-repo --uninstall</code></pre>
+
+        <div class="docs-callout docs-callout--tip">
+          <div class="docs-callout-title">Out-of-the-box repository wiring</div>
+          <p>
+            Inside the <code>claude-symphony-skill</code> repository itself, <code>.agents/skills/linear-worker</code> and <code>.claude/skills/linear-worker</code> are already symlinked to <code>skills/linear-worker</code> so all five agents discover the canonical skill with zero duplication.
+          </p>
+        </div>
+
+        <h3 id="install-paths">Verified Project &amp; Global Paths (All 5 Agents) <a class="heading-anchor" href="#install-paths" aria-label="Link to Project & Global Paths">#</a></h3>
+        <p>
+          In project scope, <code>install.sh</code> automatically deduplicates shared paths (for example, Codex and Antigravity both use <code>.agents/skills/linear-worker</code>).
+        </p>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Agent</th>
+                <th>Project Scope (<code>--scope project</code>)</th>
+                <th>Global Scope (<code>--scope global</code>)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="agent-pill agent-pill--claude">Claude Code</span></td>
+                <td><code>.claude/skills/linear-worker/</code></td>
+                <td><code>~/.claude/skills/linear-worker/</code></td>
+              </tr>
+              <tr>
+                <td><span class="agent-pill agent-pill--codex">OpenAI Codex CLI</span></td>
+                <td><code>.agents/skills/linear-worker/</code></td>
+                <td><code>~/.agents/skills/linear-worker/</code></td>
+              </tr>
+              <tr>
+                <td><span class="agent-pill agent-pill--antigravity">Google Antigravity</span></td>
+                <td><code>.agents/skills/linear-worker/</code></td>
+                <td><code>~/.gemini/config/skills/linear-worker/</code></td>
+              </tr>
+              <tr>
+                <td><span class="agent-pill agent-pill--opencode">OpenCode</span></td>
+                <td><code>.opencode/skills/linear-worker/</code> <em>(also reads <code>.agents/</code> &amp; <code>.claude/</code>)</em></td>
+                <td><code>~/.config/opencode/skills/linear-worker/</code></td>
+              </tr>
+              <tr>
+                <td><span class="agent-pill agent-pill--pi">Pi</span></td>
+                <td><code>.pi/skills/linear-worker/</code> <em>(also reads <code>.agents/</code>)</em></td>
+                <td><code>~/.pi/agent/skills/linear-worker/</code> <em>(also reads <code>~/.agents/</code>)</em></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           3. Multi-Agent Onboarding
+           ================================================================= -->
+      <section class="docs-section" id="onboarding" data-section-title="Multi-Agent Onboarding">
+        <span class="docs-section-num">Section 03</span>
+        <h2>Multi-Agent Onboarding (<code>setup.sh</code>) <a class="heading-anchor" href="#onboarding" aria-label="Link to Multi-Agent Onboarding">#</a></h2>
+        <p>
+          <code>scripts/setup.sh</code> eliminates hand-editing Linear UUIDs or agent config files. Run it once per repository to validate your API key, discover teams, projects, and workflow state IDs, scan your <code>PATH</code> for installed coding agent CLIs (<code>claude</code>, <code>codex</code>, <code>agy</code>, <code>opencode</code>, <code>pi</code>), pair a <strong>Primary Builder</strong> with a <strong>Second-Model PR Reviewer</strong>, and write two gitignored files at the repo root:
+        </p>
+        <ul>
+          <li><code>.linear-worker.json</code> — Workspace slug, base branch, team/project metadata, workflow state UUIDs, connected agents, and PR review policy.</li>
+          <li><code>.env</code> — Upserts <code>LINEAR_API_KEY=lin_api_...</code> with <code>chmod 600</code> while preserving all existing environment variables.</li>
+        </ul>
+
+        <h3 id="onboarding-interactive">Interactive Onboarding Session <a class="heading-anchor" href="#onboarding-interactive" aria-label="Link to Interactive Setup">#</a></h3>
+        <div class="code-label"><span>Running setup.sh interactively</span><span>terminal</span></div>
+        <pre><code>$ ./.agents/skills/linear-worker/scripts/setup.sh
+Validating Linear API key...
+Authenticated as Alex Rivera (alex@acme.dev) in workspace Acme (acme)
+Team: [ENG] Engineering
+Project: API Platform
+Base branch: main
+
+Detected coding agent CLIs:
+  1) claude       (claude  ) [installed]
+  2) codex        (codex   ) [installed]
+  3) antigravity  (agy     ) [installed]
+  4) opencode     (opencode) [not found]
+  5) pi           (pi      ) [not found]
+Connect AI agents (comma-separated names/numbers or "all") [default: claude,codex,antigravity]: claude,codex,antigravity
+Primary builder agent (claude,codex,antigravity) [default: claude]: claude
+Second-model PR reviewer agent (or "none") [default: codex]: codex
+Optional reviewer model override for codex [default: CLI default]:
+Enable builder auto-fix loop when codex requests changes? [Y/n]: Y
+Max review/fix rounds [default: 2]: 2
+Install linear-worker skill files into this repo for (claude,codex,antigravity)? [y/N]: y
+
+Agents connected: claude,codex,antigravity (builder: claude, reviewer: codex)
+Setup complete!</code></pre>
+
+        <h3 id="onboarding-scripted">Non-Interactive &amp; Scripted Onboarding <a class="heading-anchor" href="#onboarding-scripted" aria-label="Link to Scripted Flags">#</a></h3>
+        <p>Pass flags directly to automate onboarding in dotfiles, devcontainers, or team bootstrap scripts:</p>
+
+        <div class="code-label"><span>Full non-interactive multi-agent setup</span><span>bash</span></div>
+        <pre><code>./.agents/skills/linear-worker/scripts/setup.sh \
+  --api-key "$LINEAR_API_KEY" \
+  --team ENG \
+  --project "API Platform" \
+  --base-branch main \
+  --agents claude,codex,antigravity \
+  --builder claude \
+  --reviewer codex \
+  --reviewer-model o3 \
+  --auto-fix \
+  --max-review-rounds 2 \
+  --install-agents \
+  --non-interactive</code></pre>
+
+        <div class="docs-callout docs-callout--info">
+          <div class="docs-callout-title">Smart defaults for single-agent &amp; dry-run workflows</div>
+          <p>
+            When 2 or more agents are detected, <code>setup.sh</code> enables cross-model review and <code>autoFix</code> by default using the first two agents as builder and reviewer. When only 1 agent is detected (or when you pass <code>--reviewer none</code>), PR review is disabled cleanly. Add <code>--dry-run</code> to inspect the generated JSON without writing <code>.linear-worker.json</code> or <code>.env</code>.
+          </p>
+        </div>
+
+        <p>Key multi-agent onboarding flags (see <a href="#cli-setup">CLI Reference → setup.sh</a> for every option):</p>
+        <ul>
+          <li><code>--agents &lt;csv|all&gt;</code> — Comma-separated agents (<code>claude,codex,antigravity,opencode,pi</code>) or <code>all</code>.</li>
+          <li><code>--builder &lt;agent&gt;</code> — Primary builder agent (defaults to the first connected agent).</li>
+          <li><code>--reviewer &lt;agent|none&gt;</code> — Second-model PR reviewer, or <code>none</code> to disable automated reviews.</li>
+          <li><code>--reviewer-model &lt;model&gt;</code> — Optional model override passed to the reviewer CLI (e.g. <code>o3</code>, <code>claude-sonnet-4-6</code>, <code>gemini-2.5-pro</code>).</li>
+          <li><code>--auto-fix</code> / <code>--no-auto-fix</code> — Toggle automatic builder fixes when the reviewer returns <code>REQUEST_CHANGES</code>.</li>
+          <li><code>--max-review-rounds &lt;N&gt;</code> — Cap the number of review/fix cycles before stopping (default <code>2</code>).</li>
+          <li><code>--install-agents</code> — Automatically invokes <code>install.sh</code> to wire the skill for all connected agents in the current repository.</li>
+        </ul>
+      </section>
+
+      <!-- =================================================================
+           4. Cross-Model PR Review
+           ================================================================= -->
+      <section class="docs-section" id="cross-model-review" data-section-title="Cross-Model PR Review">
+        <span class="docs-section-num">Section 04</span>
+        <h2>Cross-Model PR Review <a class="heading-anchor" href="#cross-model-review" aria-label="Link to Cross-Model PR Review">#</a></h2>
+        <p>
+          Having the same model review its own code often misses the exact assumptions it just made. When two or more agents are connected in <code>.linear-worker.json</code>, <code>linear-worker</code> automatically inserts an independent <strong>second-model PR review gate</strong> right after <code>gh pr create</code> and before transitioning the Linear ticket to <strong>In Review</strong>.
+        </p>
+
+        <h3 id="review-handoff">Post-PR Review Gate &amp; Auto-Fix Loop <a class="heading-anchor" href="#review-handoff" aria-label="Link to Handoff & Auto-Fix Loop">#</a></h3>
+        <ol>
+          <li><strong>Builder opens the PR:</strong> The active builder implements the ticket in an isolated worktree, gets tests green, pushes the branch, and creates the GitHub PR.</li>
+          <li><strong>Second model audits in read-only mode:</strong> <code>scripts/review.sh</code> collects PR metadata and diff (truncated safely at <code>LINEAR_WORKER_MAX_DIFF_BYTES</code>, default <code>60000</code> bytes), the Linear issue description &amp; acceptance criteria, and repo rules (<code>AGENTS.md</code>, <code>CLAUDE.md</code>), then runs a distinct reviewer CLI in read-only mode.</li>
+          <li><strong>Automatic distinct-reviewer guard:</strong> If the active <code>--builder</code> matches the configured <code>review.agent</code> (for instance, Codex is your default reviewer, and today you ran the ticket from Codex), <code>review.sh</code> automatically switches to another distinct agent from <code>agents.connected</code> and clears any agent-specific model override so you always get a genuine cross-model review.</li>
+          <li><strong>Structured findings posted to GitHub &amp; Linear:</strong> The reviewer emits structured JSON (<code>verdict</code>, <code>summary</code>, and <code>findings[]</code> with severity <code>blocking</code>, <code>suggestion</code>, or <code>nit</code>, file path, line number, message, and concrete fix) which <code>review.sh</code> formats and posts via <code>gh pr review</code> and <code>linear.sh comment</code>.</li>
+          <li><strong>Builder auto-fix loop:</strong> If the verdict is <code>REQUEST_CHANGES</code> and <code>review.autoFix</code> is <code>true</code>, the builder stays in the worktree, fixes every <code>blocking</code> finding, adds regression tests, commits (<code>fix(&lt;ID&gt;): address &lt;reviewer&gt; review findings</code>), pushes without force-pushing, and re-runs <code>review.sh</code> up to <code>review.maxRounds</code> (default <code>2</code>).</li>
+          <li><strong>Clean handoff:</strong> Once approved, the ticket moves to <strong>In Review</strong> with both the PR link and second-model review verdict attached.</li>
+        </ol>
+
+        <h3 id="review-pairings">Concrete 5-Agent Pairings &amp; Read-Only CLI Dispatch <a class="heading-anchor" href="#review-pairings" aria-label="Link to Pairings & CLI Dispatch">#</a></h3>
+        <p>Pair any two installed CLIs as builder and reviewer:</p>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Builder</th>
+                <th>Second-Model Reviewer</th>
+                <th>Onboarding Setup</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="agent-pill agent-pill--claude">Claude Code</span></td>
+                <td><span class="agent-pill agent-pill--codex">OpenAI Codex</span></td>
+                <td><code>--agents claude,codex --builder claude --reviewer codex</code></td>
+              </tr>
+              <tr>
+                <td><span class="agent-pill agent-pill--antigravity">Google Antigravity</span></td>
+                <td><span class="agent-pill agent-pill--claude">Claude Code</span></td>
+                <td><code>--agents antigravity,claude --builder antigravity --reviewer claude</code></td>
+              </tr>
+              <tr>
+                <td><span class="agent-pill agent-pill--codex">OpenAI Codex</span></td>
+                <td><span class="agent-pill agent-pill--antigravity">Google Antigravity</span></td>
+                <td><code>--agents codex,antigravity --builder codex --reviewer antigravity</code></td>
+              </tr>
+              <tr>
+                <td><span class="agent-pill agent-pill--opencode">OpenCode</span></td>
+                <td><span class="agent-pill agent-pill--claude">Claude Code</span> or <span class="agent-pill agent-pill--codex">Codex</span></td>
+                <td><code>--agents opencode,claude --builder opencode --reviewer claude</code></td>
+              </tr>
+              <tr>
+                <td><span class="agent-pill agent-pill--pi">Pi</span></td>
+                <td><span class="agent-pill agent-pill--codex">Codex</span> or <span class="agent-pill agent-pill--antigravity">Antigravity</span></td>
+                <td><code>--agents pi,codex --builder pi --reviewer codex</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>Verified non-interactive, read-only CLI invocations dispatched by <code>scripts/review.sh</code>:</p>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Agent</th>
+                <th>Binary</th>
+                <th>Verified Read-Only Dispatch Command</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Claude Code</strong></td>
+                <td><code>claude</code></td>
+                <td><code>claude -p --permission-mode plan [--model &lt;model&gt;]</code> <em>(stdin prompt)</em></td>
+              </tr>
+              <tr>
+                <td><strong>OpenAI Codex CLI</strong></td>
+                <td><code>codex</code></td>
+                <td><code>codex exec -s read-only [-m &lt;model&gt;] -o &lt;out_file&gt; -</code> <em>(stdin via <code>-</code>)</em></td>
+              </tr>
+              <tr>
+                <td><strong>Google Antigravity</strong></td>
+                <td><code>agy</code></td>
+                <td><code>agy -p --mode plan [--model &lt;model&gt;] --output-format text "&lt;prompt&gt;"</code></td>
+              </tr>
+              <tr>
+                <td><strong>OpenCode</strong></td>
+                <td><code>opencode</code></td>
+                <td><code>opencode run [-m &lt;provider/model&gt;] "&lt;prompt&gt;"</code></td>
+              </tr>
+              <tr>
+                <td><strong>Pi</strong></td>
+                <td><code>pi</code></td>
+                <td><code>pi -p --no-session --no-tools [--model &lt;pattern&gt;] "&lt;prompt&gt;"</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          Need a custom reviewer wrapper or CI mock? Set <code>LINEAR_WORKER_REVIEW_CMD</code> to any executable or shell command that reads the review prompt on stdin and writes JSON to stdout. <code>review.sh</code> parses raw JSON, markdown-fenced <code>```json</code> blocks, extracted <code>{...}</code> substrings, and plain-text <code>VERDICT:</code> lines.
+        </p>
+
+        <h3 id="review-exit-codes">Exit Codes &amp; GitHub Self-Review Fallback <a class="heading-anchor" href="#review-exit-codes" aria-label="Link to Exit Codes & Fallback">#</a></h3>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Exit Code</th>
+                <th>Meaning</th>
+                <th>Builder Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="exit-code exit-code--ok">0</span></td>
+                <td><code>APPROVE</code> (or <code>--dry-run</code> / <code>--help</code>)</td>
+                <td>Records approval and moves the Linear ticket to <strong>In Review</strong>.</td>
+              </tr>
+              <tr>
+                <td><span class="exit-code exit-code--warn">2</span></td>
+                <td><code>REQUEST_CHANGES</code> (1+ blocking findings)</td>
+                <td>Triggers the builder auto-fix loop (if <code>review.autoFix: true</code> and rounds remain), or reports blocking items cleanly.</td>
+              </tr>
+              <tr>
+                <td><span class="exit-code exit-code--err">1</span></td>
+                <td>Runtime, config, CLI, or output parsing error</td>
+                <td>Surfaces the exact error immediately without fabricating an approval.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="docs-callout docs-callout--warn">
+          <div class="docs-callout-title">Automatic GitHub self-review fallback</div>
+          <p>
+            GitHub rejects <code>gh pr review --approve</code> and <code>--request-changes</code> when the builder and reviewer authenticate with the same GitHub account. When <code>review.sh --post-github</code> hits this restriction, it logs a clear warning and automatically retries with <code>gh pr review --comment</code> so the structured review is still published on the PR — while preserving exact exit codes <code>0</code> or <code>2</code> for the auto-fix loop.
+          </p>
+        </div>
+
+        <h3 id="review-on-demand">On-Demand <code>pr-review</code> &amp; Per-Run Modifiers <a class="heading-anchor" href="#review-on-demand" aria-label="Link to On-Demand & Modifiers">#</a></h3>
+        <div class="code-label"><span>Triggering or overriding second-model reviews</span><span>agent prompt</span></div>
+        <pre><code># Review any existing open PR on demand with a specific second model
+/linear-worker pr-review #87 --reviewer codex
+
+# Find the open PR for a Linear ticket and review it
+/linear-worker pr-review ENG-142 --reviewer antigravity
+
+# Override the reviewer for a single implementation run (implies --with-review)
+/linear-worker ENG-142 --reviewer antigravity
+
+# Force review on (even if review.enabled is false) or skip for trivial copy edits
+/linear-worker go --with-review
+/linear-worker ENG-151 --no-review</code></pre>
+      </section>
+
+      <!-- =================================================================
+           5. Workflow Modes & Use Cases
+           ================================================================= -->
+      <section class="docs-section" id="workflows" data-section-title="Workflow Modes & Use Cases">
+        <span class="docs-section-num">Section 05</span>
+        <h2>Workflow Modes &amp; Use Cases <a class="heading-anchor" href="#workflows" aria-label="Link to Workflow Modes">#</a></h2>
+        <p>
+          All examples below show <code>/linear-worker</code> (Claude Code &amp; Antigravity), which maps directly to <code>$linear-worker</code> in Codex, <code>/skill:linear-worker</code> in Pi, or natural-language prompts in OpenCode and any agent.
+        </p>
+
+        <h3 id="modes-matrix">All 9 Workflow Modes <a class="heading-anchor" href="#modes-matrix" aria-label="Link to All 9 Modes Matrix">#</a></h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Mode</th>
+                <th>Trigger Examples</th>
+                <th>Behavior</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1. Interactive pick</strong></td>
+                <td><code>/linear-worker</code></td>
+                <td>Lists open issues sorted <code>Todo</code> → <code>Backlog</code>, priority high → low, oldest first, and asks which to build.</td>
+              </tr>
+              <tr>
+                <td><strong>2. Auto-pick</strong></td>
+                <td><code>go</code>, <code>auto</code>, <code>next</code></td>
+                <td>Picks the highest-priority <code>Todo</code> issue and ships it end-to-end (stops before pulling from <code>Backlog</code>).</td>
+              </tr>
+              <tr>
+                <td><strong>3. Specific ticket</strong></td>
+                <td><code>ENG-142</code></td>
+                <td>Fetches full details for <code>ENG-142</code> directly and executes the full isolated build &amp; review flow.</td>
+              </tr>
+              <tr>
+                <td><strong>4. Parallel batch</strong></td>
+                <td><code>batch 3</code>, <code>ENG-142 ENG-145 ENG-151</code></td>
+                <td>Launches one isolated worktree worker per independent issue concurrently and prints a single summary table.</td>
+              </tr>
+              <tr>
+                <td><strong>5. Bugfix / hotfix</strong></td>
+                <td><code>bugfix ENG-188</code>, <code>hotfix ENG-191</code></td>
+                <td>Uses <code>fix/</code> or <code>hotfix/</code> branch prefix; writes a failing reproduction test <em>first</em>, then fixes root cause.</td>
+              </tr>
+              <tr>
+                <td><strong>6. Cross-Model PR Review</strong></td>
+                <td><code>pr-review #87</code>, <code>pr-review ENG-142</code></td>
+                <td>Audits an existing PR via <code>scripts/review.sh</code> in read-only mode, posts to GitHub &amp; Linear, optionally auto-fixes.</td>
+              </tr>
+              <tr>
+                <td><strong>7. PR review follow-up</strong></td>
+                <td><code>review #87</code>, <code>review ENG-142</code></td>
+                <td>Checks out the PR branch in a fresh worktree, addresses human/AI review threads, tests, pushes, and replies.</td>
+              </tr>
+              <tr>
+                <td><strong>8. Plan-only / dry-run</strong></td>
+                <td><code>plan ENG-205</code>, <code>ENG-205 --dry-run</code></td>
+                <td>Outputs a concrete file-by-file plan &amp; test strategy with <strong>zero</strong> Linear, git, or file mutations.</td>
+              </tr>
+              <tr>
+                <td><strong>9. Filtered queues</strong></td>
+                <td><code>--label</code>, <code>--cycle current</code>, <code>--assignee</code></td>
+                <td>Filters the Linear backlog before interactive triage, auto-pick, or parallel batching.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="modes-examples">Commands &amp; End-to-End Walkthroughs <a class="heading-anchor" href="#modes-examples" aria-label="Link to Commands & Walkthroughs">#</a></h3>
+
+        <h4 class="mode-head"><span class="mode-num">1</span> Interactive Pick (Daily Triage)</h4>
+        <pre><code>/linear-worker</code></pre>
+        <p>Displays a priority-sorted table (<code>Todo</code> above <code>Backlog</code>), asks for a number or issue ID, moves the ticket to <code>In Progress</code>, builds and tests in an isolated worktree, runs second-model review if enabled, opens the PR, and moves the ticket to <code>In Review</code>.</p>
+
+        <h4 class="mode-head"><span class="mode-num">2</span> Auto-Pick ("Ship the Top Todo")</h4>
+        <pre><code>/linear-worker go
+/linear-worker auto
+/linear-worker next</code></pre>
+        <p>Skips interactive selection and immediately ships the top <code>Todo</code> issue. If no <code>Todo</code> issues exist, it informs you before touching <code>Backlog</code>.</p>
+
+        <h4 class="mode-head"><span class="mode-num">3</span> Specific Ticket</h4>
+        <pre><code>/linear-worker ENG-142
+/linear-worker ENG-142 --reviewer antigravity</code></pre>
+        <p>Fetches <code>ENG-142</code> directly (including description, comments, and sub-issues) and asks concise clarifying questions only if acceptance criteria are missing or ambiguous.</p>
+
+        <h4 class="mode-head"><span class="mode-num">4</span> Parallel Batch</h4>
+        <pre><code>/linear-worker batch 3
+/linear-worker ENG-142 ENG-145 ENG-151</code></pre>
+        <p>Confirms ticket independence (unless <code>auto</code> is passed), gives every issue its own branch and isolated worktree, runs tests, PR creation, and second-model reviews in parallel, and reports one compact table of PR links, review verdicts, and test statuses.</p>
+
+        <h4 class="mode-head"><span class="mode-num">5</span> Bugfix &amp; Hotfix (Test-First)</h4>
+        <pre><code>/linear-worker bugfix ENG-188
+/linear-worker hotfix ENG-191</code></pre>
+        <p>Branches as <code>fix/ENG-188-...</code> or <code>hotfix/ENG-191-...</code>, writes a failing regression test reproducing the bug first, confirms the failure, implements the minimal root-cause fix, and verifies the full suite passes.</p>
+
+        <h4 class="mode-head"><span class="mode-num">6</span> Cross-Model PR Review (On-Demand)</h4>
+        <pre><code>/linear-worker pr-review #87 --reviewer codex
+/linear-worker pr-review ENG-142 --reviewer antigravity</code></pre>
+        <p>Resolves the PR number, runs <code>scripts/review.sh</code> with the specified second model, posts structured findings to GitHub and Linear, and optionally switches into a worktree to fix blocking findings and re-verify.</p>
+
+        <h4 class="mode-head"><span class="mode-num">7</span> PR Review Follow-Up</h4>
+        <pre><code>/linear-worker review #87
+/linear-worker review ENG-142</code></pre>
+        <p>Fetches PR comments and inline review threads via <code>gh</code>, checks out <code>origin/&lt;headRefName&gt;</code> in <code>.worktrees/review-87</code>, addresses each valid comment in focused commits, re-runs tests, pushes (never force-pushes), replies on the PR &amp; Linear, and removes the worktree.</p>
+
+        <h4 class="mode-head"><span class="mode-num">8</span> Plan-Only / Dry-Run</h4>
+        <pre><code>/linear-worker plan ENG-205
+/linear-worker ENG-205 --dry-run</code></pre>
+        <p>Inspects the ticket and relevant codebase files, prints a concrete file-by-file implementation plan, edge cases, and test strategy, and exits with zero mutations to Linear, git, or disk.</p>
+
+        <h4 class="mode-head"><span class="mode-num">9</span> Filtered Queues</h4>
+        <pre><code># Tech debt Friday — pick from tech-debt tickets
+/linear-worker --label tech-debt
+
+# Ship the top unassigned bug in the current cycle
+/linear-worker auto --cycle current --label bug --assignee unassigned
+
+# Work through your own assigned queue across all projects
+/linear-worker --assignee me --all-projects
+
+# Pull two onboarding-friendly tasks in parallel
+/linear-worker batch 2 --label good-first-issue</code></pre>
+        <p>Supported filters: <code>--label &lt;name&gt;</code>, <code>--cycle current</code>, <code>--assignee me|unassigned|&lt;email&gt;|&lt;name&gt;</code>, <code>--team &lt;KEY&gt;</code>, <code>--project &lt;ID&gt;</code>, <code>--all-projects</code>, combinable with <code>--with-review</code>, <code>--no-review</code>, and <code>--reviewer &lt;agent&gt;</code>.</p>
+      </section>
+
+      <!-- =================================================================
+           6. CLI Reference
+           ================================================================= -->
+      <section class="docs-section" id="cli-reference" data-section-title="CLI Reference">
+        <span class="docs-section-num">Section 06</span>
+        <h2>CLI Reference <a class="heading-anchor" href="#cli-reference" aria-label="Link to CLI Reference">#</a></h2>
+        <p>
+          Every script bundled with <code>linear-worker</code> can be called directly from your shell or CI outside an agent session.
+        </p>
+
+        <!-- linear.sh -->
+        <h3 id="cli-linear"><code>scripts/linear.sh</code> — Linear GraphQL Helper <a class="heading-anchor" href="#cli-linear" aria-label="Link to linear.sh">#</a></h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Subcommand</th>
+                <th>Options / Arguments</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>whoami</code></td>
+                <td><em>none</em></td>
+                <td>Validates <code>LINEAR_API_KEY</code> and outputs current viewer &amp; organization JSON.</td>
+              </tr>
+              <tr>
+                <td><code>teams</code></td>
+                <td><em>none</em></td>
+                <td>Lists accessible Linear teams (<code>id</code>, <code>key</code>, <code>name</code>).</td>
+              </tr>
+              <tr>
+                <td><code>projects</code></td>
+                <td><code>--team &lt;key|id&gt;</code></td>
+                <td>Lists up to 50 projects (optionally filtered by accessible team).</td>
+              </tr>
+              <tr>
+                <td><code>states</code></td>
+                <td><code>--team &lt;key|id&gt;</code></td>
+                <td>Lists workflow states for a team sorted by <code>position</code>.</td>
+              </tr>
+              <tr>
+                <td><code>issues</code></td>
+                <td><code>--project &lt;id&gt;</code>, <code>--all-projects</code>, <code>--team &lt;key|id&gt;</code>, <code>--state-type &lt;csv|all&gt;</code> (default <code>unstarted,backlog</code>), <code>--label &lt;name&gt;</code>, <code>--cycle &lt;current|id&gt;</code>, <code>--assignee &lt;me|unassigned|email|name&gt;</code>, <code>--limit &lt;N&gt;</code> (default <code>20</code>), <code>--format &lt;table|json&gt;</code> (default <code>table</code>)</td>
+                <td>Lists issues sorted with <code>Todo</code> before <code>Backlog</code>, priority 1→4 (None last), oldest first.</td>
+              </tr>
+              <tr>
+                <td><code>issue</code></td>
+                <td><code>&lt;ID|UUID&gt;</code></td>
+                <td>Fetches full details for one issue (description, labels, cycle, parent, children, latest 20 comments).</td>
+              </tr>
+              <tr>
+                <td><code>set-state</code></td>
+                <td><code>&lt;ID|UUID&gt; &lt;state&gt;</code></td>
+                <td>Transitions an issue; accepts canonical keys (<code>inProgress</code>, <code>inReview</code>, <code>done</code>), state names, or UUIDs.</td>
+              </tr>
+              <tr>
+                <td><code>comment</code></td>
+                <td><code>&lt;ID|UUID&gt; &lt;body&gt;</code> or <code>--body-file &lt;path|-&gt;</code></td>
+                <td>Posts a markdown comment safely encoded via <code>jq</code>.</td>
+              </tr>
+              <tr>
+                <td><code>create-issue</code></td>
+                <td><code>--title &lt;text&gt;</code> (required), <code>--description &lt;text&gt;</code>, <code>--team &lt;key|id&gt;</code>, <code>--project &lt;id&gt;</code>, <code>--no-project</code>, <code>--priority &lt;0-4&gt;</code>, <code>--state &lt;name|key|id&gt;</code>, <code>--parent &lt;ID|UUID&gt;</code></td>
+                <td>Creates a new Linear issue or linked sub-issue.</td>
+              </tr>
+              <tr>
+                <td><code>config</code></td>
+                <td><em>none</em></td>
+                <td>Prints resolved API URL, redacted API key status, file paths, and loaded <code>.linear-worker.json</code>.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <pre><code>./skills/linear-worker/scripts/linear.sh config
+./skills/linear-worker/scripts/linear.sh issues --label bug --cycle current --format table
+./skills/linear-worker/scripts/linear.sh issue ENG-142
+./skills/linear-worker/scripts/linear.sh set-state ENG-142 inReview
+./skills/linear-worker/scripts/linear.sh comment ENG-142 "PR ready: https://github.com/acme/api/pull/87"
+./skills/linear-worker/scripts/linear.sh create-issue --title "Follow-up: rotate webhook secrets" --parent ENG-142 --priority 3</code></pre>
+
+        <!-- setup.sh -->
+        <h3 id="cli-setup"><code>scripts/setup.sh</code> — Multi-Agent Onboarding <a class="heading-anchor" href="#cli-setup" aria-label="Link to setup.sh">#</a></h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Flag</th>
+                <th>Default</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>--api-key &lt;key&gt;</code></td>
+                <td>Env / <code>.env</code> / prompt</td>
+                <td>Linear personal API key (starts with <code>lin_api_</code>).</td>
+              </tr>
+              <tr>
+                <td><code>--team &lt;key|id&gt;</code></td>
+                <td>Auto / prompt</td>
+                <td>Linear team key (e.g. <code>ENG</code>), name, or UUID.</td>
+              </tr>
+              <tr>
+                <td><code>--project &lt;name|id|none&gt;</code></td>
+                <td><code>none</code> (all)</td>
+                <td>Linear project name, slugId, UUID, or <code>none</code> for team-wide queue.</td>
+              </tr>
+              <tr>
+                <td><code>--base-branch &lt;branch&gt;</code></td>
+                <td>Auto-detected</td>
+                <td>Default git base branch (detects <code>origin/HEAD</code>, <code>main</code>, or <code>master</code>).</td>
+              </tr>
+              <tr>
+                <td><code>--agents &lt;csv|all&gt;</code></td>
+                <td>Detected CLIs</td>
+                <td>Agents to connect (<code>claude,codex,antigravity,opencode,pi</code> or <code>all</code>).</td>
+              </tr>
+              <tr>
+                <td><code>--builder &lt;agent&gt;</code></td>
+                <td>1st connected</td>
+                <td>Primary builder agent.</td>
+              </tr>
+              <tr>
+                <td><code>--reviewer &lt;agent|none&gt;</code></td>
+                <td>2nd connected</td>
+                <td>Second-model PR reviewer agent, or <code>none</code> to disable review.</td>
+              </tr>
+              <tr>
+                <td><code>--reviewer-model &lt;model&gt;</code></td>
+                <td>CLI default</td>
+                <td>Optional model override forwarded to the reviewer CLI.</td>
+              </tr>
+              <tr>
+                <td><code>--auto-fix</code> / <code>--no-auto-fix</code></td>
+                <td><code>true</code> if review on</td>
+                <td>Enable or disable builder auto-fix loop on <code>REQUEST_CHANGES</code>.</td>
+              </tr>
+              <tr>
+                <td><code>--max-review-rounds &lt;N&gt;</code></td>
+                <td><code>2</code></td>
+                <td>Positive integer cap on review/fix rounds.</td>
+              </tr>
+              <tr>
+                <td><code>--install-agents</code></td>
+                <td>Off</td>
+                <td>Runs <code>install.sh --agent &lt;connected&gt; --scope project</code> for the repo.</td>
+              </tr>
+              <tr>
+                <td><code>--config &lt;path&gt;</code></td>
+                <td><code>&lt;repo&gt;/.linear-worker.json</code></td>
+                <td>Output path for generated JSON configuration.</td>
+              </tr>
+              <tr>
+                <td><code>--env-file &lt;path&gt;</code></td>
+                <td><code>&lt;repo&gt;/.env</code></td>
+                <td>Path to <code>.env</code> where <code>LINEAR_API_KEY</code> is upserted.</td>
+              </tr>
+              <tr>
+                <td><code>--dry-run</code></td>
+                <td>Off</td>
+                <td>Validates credentials and prints generated config without writing files.</td>
+              </tr>
+              <tr>
+                <td><code>--non-interactive</code></td>
+                <td>Off</td>
+                <td>Disables prompts; exits non-zero if required inputs are missing or ambiguous.</td>
+              </tr>
+              <tr>
+                <td><code>-h</code>, <code>--help</code></td>
+                <td>—</td>
+                <td>Displays usage documentation and exits <code>0</code>.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- review.sh -->
+        <h3 id="cli-review"><code>scripts/review.sh</code> — Second-Model PR Reviewer <a class="heading-anchor" href="#cli-review" aria-label="Link to review.sh">#</a></h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Flag / Argument</th>
+                <th>Default</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>&lt;PR_NUMBER_OR_URL&gt;</code></td>
+                <td><em>required</em></td>
+                <td>Pull request number (with or without <code>#</code>) or full GitHub PR URL.</td>
+              </tr>
+              <tr>
+                <td><code>--issue &lt;ID&gt;</code></td>
+                <td><em>none</em></td>
+                <td>Linear issue identifier (e.g. <code>ENG-142</code>) to embed acceptance criteria.</td>
+              </tr>
+              <tr>
+                <td><code>--builder &lt;agent&gt;</code></td>
+                <td><code>agents.builder</code></td>
+                <td>Agent that authored the PR; guarantees selection of a distinct reviewer.</td>
+              </tr>
+              <tr>
+                <td><code>--reviewer &lt;agent&gt;</code></td>
+                <td><code>review.agent</code></td>
+                <td>Explicit reviewer agent: <code>claude</code>, <code>codex</code>, <code>antigravity</code>, <code>opencode</code>, <code>pi</code>.</td>
+              </tr>
+              <tr>
+                <td><code>--model &lt;model&gt;</code></td>
+                <td><code>review.model</code></td>
+                <td>Optional model override for the reviewer CLI.</td>
+              </tr>
+              <tr>
+                <td><code>--post-github</code></td>
+                <td>Off</td>
+                <td>Posts formatted review via <code>gh pr review</code> (auto-falls back to <code>--comment</code> on self-review).</td>
+              </tr>
+              <tr>
+                <td><code>--post-linear</code></td>
+                <td>Off</td>
+                <td>Posts a concise review summary comment on Linear (requires <code>--issue</code>).</td>
+              </tr>
+              <tr>
+                <td><code>--dry-run</code></td>
+                <td>Off</td>
+                <td>Prints resolved reviewer config and generated prompt without invoking the AI or posting.</td>
+              </tr>
+              <tr>
+                <td><code>--format &lt;markdown|json&gt;</code></td>
+                <td><code>markdown</code></td>
+                <td>Stdout format (structured JSON includes counts and normalized findings).</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <pre><code># Full review posted to both GitHub and Linear
+./skills/linear-worker/scripts/review.sh 87 --issue ENG-142 --builder claude --reviewer codex --post-github --post-linear
+
+# Machine-readable JSON output for automation
+./skills/linear-worker/scripts/review.sh 87 --builder claude --reviewer antigravity --format json
+
+# Preview the exact review prompt without calling an AI or posting
+./skills/linear-worker/scripts/review.sh 87 --issue ENG-142 --reviewer claude --model claude-sonnet-4-6 --dry-run</code></pre>
+
+        <!-- install.sh -->
+        <h3 id="cli-install"><code>install.sh</code> — Multi-Agent Installer <a class="heading-anchor" href="#cli-install" aria-label="Link to install.sh">#</a></h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Flag</th>
+                <th>Default</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>--agent &lt;name&gt;</code></td>
+                <td><code>all</code></td>
+                <td><code>claude</code>, <code>codex</code>, <code>antigravity</code>, <code>opencode</code>, <code>pi</code>, <code>all</code>, or comma-separated list.</td>
+              </tr>
+              <tr>
+                <td><code>--scope &lt;project|global&gt;</code></td>
+                <td><code>project</code></td>
+                <td>Install into a single repository or your user home config directory.</td>
+              </tr>
+              <tr>
+                <td><code>--target &lt;dir&gt;</code></td>
+                <td><code>.</code></td>
+                <td>Target repository directory when <code>--scope project</code>.</td>
+              </tr>
+              <tr>
+                <td><code>--copy</code></td>
+                <td>Default</td>
+                <td>Copies self-contained skill files and preserves executable permissions on scripts.</td>
+              </tr>
+              <tr>
+                <td><code>--symlink</code></td>
+                <td>Off</td>
+                <td>Creates a symlink to <code>skills/linear-worker</code> so <code>git pull</code> updates every install.</td>
+              </tr>
+              <tr>
+                <td><code>--dry-run</code></td>
+                <td>Off</td>
+                <td>Prints planned install/uninstall actions without modifying the filesystem.</td>
+              </tr>
+              <tr>
+                <td><code>--uninstall</code></td>
+                <td>Off</td>
+                <td>Removes installed skill paths for selected agent(s) and scope (protects canonical source).</td>
+              </tr>
+              <tr>
+                <td><code>-h</code>, <code>--help</code></td>
+                <td>—</td>
+                <td>Displays usage and verified path table.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           7. Per-Agent Guides
+           ================================================================= -->
+      <section class="docs-section" id="agents" data-section-title="Per-Agent Guides">
+        <span class="docs-section-num">Section 07</span>
+        <h2>Per-Agent Guides <a class="heading-anchor" href="#agents" aria-label="Link to Per-Agent Guides">#</a></h2>
+        <p>
+          Every agent reads the exact same <code>SKILL.md</code> and calls the same shell helpers, while using its own native isolation primitives (falling back cleanly to portable <code>git worktree add</code> where needed).
+        </p>
+
+        <!-- Claude Code -->
+        <article class="agent-guide-card" id="agent-claude">
+          <div class="agent-guide-head">
+            <h3>Claude Code</h3>
+            <span class="agent-pill agent-pill--claude">CLI: claude</span>
+          </div>
+          <dl class="agent-guide-meta">
+            <div>
+              <dt>Discovery Paths</dt>
+              <dd><code>.claude/skills/linear-worker/</code> (project)<br><code>~/.claude/skills/linear-worker/</code> (global)</dd>
+            </div>
+            <div>
+              <dt>Invocation</dt>
+              <dd><code>/linear-worker [args]</code> or natural prompt</dd>
+            </div>
+            <div>
+              <dt>Worktree Isolation</dt>
+              <dd>Native <code>Agent</code> tool with <code>isolation: "worktree"</code> (<code>.claude/worktrees/</code>); multiple parallel <code>Agent</code> calls in one turn for <code>batch</code>.</dd>
+            </div>
+            <div>
+              <dt>Headless Read-Only Review</dt>
+              <dd><code>claude -p --permission-mode plan [--model &lt;model&gt;]</code></dd>
+            </div>
+          </dl>
+          <pre><code>/linear-worker ENG-142
+/linear-worker pr-review #87 --reviewer codex
+/linear-worker batch 3 --label api</code></pre>
+        </article>
+
+        <!-- OpenAI Codex CLI -->
+        <article class="agent-guide-card" id="agent-codex">
+          <div class="agent-guide-head">
+            <h3>OpenAI Codex CLI</h3>
+            <span class="agent-pill agent-pill--codex">CLI: codex</span>
+          </div>
+          <dl class="agent-guide-meta">
+            <div>
+              <dt>Discovery Paths</dt>
+              <dd><code>.agents/skills/linear-worker/</code> (walks up to repo root)<br><code>~/.agents/skills/linear-worker/</code> (global)</dd>
+            </div>
+            <div>
+              <dt>Invocation</dt>
+              <dd><code>$linear-worker [args]</code>, <code>/skills</code>, or natural prompt</dd>
+            </div>
+            <div>
+              <dt>Worktree Isolation</dt>
+              <dd>Native <code>spawn_agent</code> / managed worktrees when enabled; otherwise portable <code>git worktree add .worktrees/&lt;slug&gt;</code>.</dd>
+            </div>
+            <div>
+              <dt>Headless Read-Only Review</dt>
+              <dd><code>codex exec -s read-only [-m &lt;model&gt;] -o &lt;out_file&gt; -</code></dd>
+            </div>
+          </dl>
+          <pre><code>$linear-worker go
+$linear-worker pr-review #87 --reviewer claude</code></pre>
+        </article>
+
+        <!-- Google Antigravity -->
+        <article class="agent-guide-card" id="agent-antigravity">
+          <div class="agent-guide-head">
+            <h3>Google Antigravity</h3>
+            <span class="agent-pill agent-pill--antigravity">CLI: agy</span>
+          </div>
+          <dl class="agent-guide-meta">
+            <div>
+              <dt>Discovery Paths</dt>
+              <dd><code>.agents/skills/linear-worker/</code> (also <code>.agent/skills/</code>)<br><code>~/.gemini/config/skills/linear-worker/</code> (global)</dd>
+            </div>
+            <div>
+              <dt>Invocation</dt>
+              <dd><code>/linear-worker [args]</code> or natural prompt</dd>
+            </div>
+            <div>
+              <dt>Worktree Isolation</dt>
+              <dd>Native <code>invoke_subagent</code> (<code>Workspace: "share"</code> / <code>"branch"</code>), <code>run_workflow</code> / <code>/swarm</code> for parallel batches, or <code>git worktree add</code>.</dd>
+            </div>
+            <div>
+              <dt>Headless Read-Only Review</dt>
+              <dd><code>agy -p --mode plan [--model &lt;model&gt;] --output-format text "&lt;prompt&gt;"</code></dd>
+            </div>
+          </dl>
+          <pre><code>/linear-worker ENG-142 --reviewer claude
+/linear-worker plan ENG-205</code></pre>
+        </article>
+
+        <!-- OpenCode -->
+        <article class="agent-guide-card" id="agent-opencode">
+          <div class="agent-guide-head">
+            <h3>OpenCode</h3>
+            <span class="agent-pill agent-pill--opencode">CLI: opencode</span>
+          </div>
+          <dl class="agent-guide-meta">
+            <div>
+              <dt>Discovery Paths</dt>
+              <dd><code>.opencode/skills/linear-worker/</code> (also reads <code>.agents/</code> &amp; <code>.claude/</code>)<br><code>~/.config/opencode/skills/linear-worker/</code> (global)</dd>
+            </div>
+            <div>
+              <dt>Invocation</dt>
+              <dd>Built-in <code>skill</code> tool or natural prompt (e.g. <em>"Run linear-worker on ENG-142"</em>)</dd>
+            </div>
+            <div>
+              <dt>Worktree Isolation</dt>
+              <dd>Native subagent delegation combined with portable <code>git worktree add .worktrees/&lt;slug&gt;</code>.</dd>
+            </div>
+            <div>
+              <dt>Headless Read-Only Review</dt>
+              <dd><code>opencode run [-m &lt;provider/model&gt;] "&lt;prompt&gt;"</code></dd>
+            </div>
+          </dl>
+          <pre><code>Run linear-worker and pick the top Todo issue with a codex PR review</code></pre>
+        </article>
+
+        <!-- Pi -->
+        <article class="agent-guide-card" id="agent-pi">
+          <div class="agent-guide-head">
+            <h3>Pi (<code>@mariozechner/pi-coding-agent</code>)</h3>
+            <span class="agent-pill agent-pill--pi">CLI: pi</span>
+          </div>
+          <dl class="agent-guide-meta">
+            <div>
+              <dt>Discovery Paths</dt>
+              <dd><code>.pi/skills/linear-worker/</code> &amp; <code>.agents/skills/</code> (project)<br><code>~/.pi/agent/skills/</code> &amp; <code>~/.agents/skills/</code> (global), or <code>pi --skill ./skills/linear-worker</code></dd>
+            </div>
+            <div>
+              <dt>Invocation</dt>
+              <dd><code>/skill:linear-worker [args]</code> or natural prompt</dd>
+            </div>
+            <div>
+              <dt>Worktree Isolation</dt>
+              <dd>Portable <code>git worktree add .worktrees/&lt;slug&gt;</code>, with independent <code>pi -p</code> sessions for parallel batch runs.</dd>
+            </div>
+            <div>
+              <dt>Headless Read-Only Review</dt>
+              <dd><code>pi -p --no-session --no-tools [--model &lt;pattern&gt;] "&lt;prompt&gt;"</code></dd>
+            </div>
+          </dl>
+          <pre><code>/skill:linear-worker ENG-142
+/skill:linear-worker pr-review #87 --reviewer codex</code></pre>
+        </article>
+      </section>
+
+      <!-- =================================================================
+           8. Configuration & Customization
+           ================================================================= -->
+      <section class="docs-section" id="configuration" data-section-title="Configuration & Customization">
+        <span class="docs-section-num">Section 08</span>
+        <h2>Configuration &amp; Customization <a class="heading-anchor" href="#configuration" aria-label="Link to Configuration & Customization">#</a></h2>
+
+        <h3 id="config-json"><code>.linear-worker.json</code> Full Schema <a class="heading-anchor" href="#config-json" aria-label="Link to .linear-worker.json Schema">#</a></h3>
+        <p>
+          Generated by <code>setup.sh</code> at your repository root (keep it gitignored). You can also edit it directly at any time:
+        </p>
+
+        <div class="code-label"><span>.linear-worker.json</span><span>json</span></div>
+        <pre><code>{
+  "workspaceSlug": "acme",
+  "defaultBaseBranch": "main",
+  "team": {
+    "id": "&lt;team-uuid&gt;",
+    "key": "ENG",
+    "name": "Engineering"
+  },
+  "project": {
+    "id": "&lt;project-uuid&gt;",
+    "slugId": "api-platform",
+    "name": "API Platform"
+  },
+  "states": {
+    "backlog":    { "id": "&lt;state-uuid&gt;", "name": "Backlog",     "type": "backlog" },
+    "unstarted":  { "id": "&lt;state-uuid&gt;", "name": "Todo",        "type": "unstarted" },
+    "inProgress": { "id": "&lt;state-uuid&gt;", "name": "In Progress", "type": "started" },
+    "inReview":   { "id": "&lt;state-uuid&gt;", "name": "In Review",   "type": "started" },
+    "done":       { "id": "&lt;state-uuid&gt;", "name": "Done",        "type": "completed" },
+    "canceled":   { "id": "&lt;state-uuid&gt;", "name": "Canceled",    "type": "canceled" }
+  },
+  "agents": {
+    "connected": ["claude", "codex", "antigravity"],
+    "builder": "claude",
+    "reviewer": "codex"
+  },
+  "review": {
+    "enabled": true,
+    "agent": "codex",
+    "model": "",
+    "autoFix": true,
+    "maxRounds": 2,
+    "postToGithub": true,
+    "postToLinear": true
+  }
+}</code></pre>
+
+        <ul>
+          <li>Set <code>"project": null</code> to work across the entire team queue rather than a single project.</li>
+          <li>To disable automatic second-model PR reviews, set <code>"agents.reviewer": null</code>, <code>"review.enabled": false</code>, <code>"review.agent": ""</code>, and <code>"review.autoFix": false</code>.</li>
+          <li><code>review.postToGithub</code> and <code>review.postToLinear</code> independently control whether review summaries are posted to GitHub PRs and Linear issues.</li>
+        </ul>
+
+        <h3 id="config-env"><code>.env</code> &amp; Environment Overrides <a class="heading-anchor" href="#config-env" aria-label="Link to .env & Overrides">#</a></h3>
+        <p>
+          <code>linear.sh</code> loads <code>.env</code> from the repository root safely (without <code>source</code>-executing arbitrary shell code). Exported environment variables always take precedence over <code>.env</code> and <code>.linear-worker.json</code>.
+        </p>
+
+        <div class="code-label"><span>.env</span><span>dotenv</span></div>
+        <pre><code>LINEAR_API_KEY=lin_api_your_key_here
+
+# Optional Linear overrides
+# LINEAR_TEAM_KEY=ENG
+# LINEAR_TEAM_ID=
+# LINEAR_PROJECT_ID=
+# LINEAR_BASE_BRANCH=main
+# LINEAR_CONFIG_FILE=/custom/path/.linear-worker.json
+# LINEAR_ENV_FILE=/custom/path/.env
+# LINEAR_API_URL=https://api.linear.app/graphql
+
+# Optional second-model PR review overrides
+# LINEAR_WORKER_BUILDER=claude
+# LINEAR_WORKER_REVIEWER=codex
+# LINEAR_WORKER_REVIEWER_MODEL=o3
+# LINEAR_WORKER_MAX_DIFF_BYTES=60000
+# LINEAR_WORKER_REVIEW_CMD=
+# LINEAR_WORKER_DETECTED_AGENTS=claude,codex,antigravity</code></pre>
+
+        <h3 id="config-customize">Customizing <code>SKILL.md</code> &amp; Repository Rules <a class="heading-anchor" href="#config-customize" aria-label="Link to Customizing SKILL.md">#</a></h3>
+        <p>
+          Both the isolated builder and <code>scripts/review.sh</code> automatically read <code>AGENTS.md</code> and <code>CLAUDE.md</code> (and the builder also reads <code>CONTRIBUTING.md</code>), so project-specific test commands, lint rules, and style conventions belong in your repo's normal agent instruction files.
+        </p>
+        <p>
+          To customize the workflow itself — for example, enforcing <code>feature/</code> branches, adding a custom PR checklist, or changing how follow-up sub-issues are created — edit <code>skills/linear-worker/SKILL.md</code> (or fork the repository and install with <code>./install.sh --symlink</code> so updates propagate automatically).
+        </p>
+      </section>
+
+      <!-- =================================================================
+           9. Troubleshooting & FAQ
+           ================================================================= -->
+      <section class="docs-section" id="troubleshooting" data-section-title="Troubleshooting & FAQ">
+        <span class="docs-section-num">Section 09</span>
+        <h2>Troubleshooting &amp; FAQ <a class="heading-anchor" href="#troubleshooting" aria-label="Link to Troubleshooting & FAQ">#</a></h2>
+
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary><code>linear.sh config</code> shows <code>apiKey: "unset"</code> or returns HTTP 401</summary>
+            <div class="faq-answer">
+              <p>
+                Verify that <code>.env</code> exists at your repository root and contains <code>LINEAR_API_KEY=lin_api_...</code>, or export <code>LINEAR_API_KEY</code> in your shell. Re-run <code>./skills/linear-worker/scripts/setup.sh</code> to validate the key against Linear's <code>viewer</code> endpoint.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item" open>
+            <summary>GitHub rejects the second-model PR review because both builder and reviewer use my GitHub account</summary>
+            <div class="faq-answer">
+              <p>
+                GitHub disallows <code>--approve</code> and <code>--request-changes</code> on pull requests you authored. <code>review.sh --post-github</code> detects this failure and automatically falls back to <code>gh pr review --comment</code> so the full structured review still lands on the PR — while still exiting <code>0</code> (<code>APPROVE</code>) or <code>2</code> (<code>REQUEST_CHANGES</code>) so the builder auto-fix loop works seamlessly.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>The configured reviewer CLI is missing from <code>PATH</code>, or matches the agent I am currently running</summary>
+            <div class="faq-answer">
+              <p>
+                If <code>--builder</code> matches <code>review.agent</code>, <code>review.sh</code> automatically picks another distinct agent from <code>agents.connected</code> in <code>.linear-worker.json</code>. If a reviewer binary (<code>claude</code>, <code>codex</code>, <code>agy</code>, <code>opencode</code>, or <code>pi</code>) is not installed on <code>PATH</code>, either install it, override per run with <code>--reviewer &lt;agent&gt;</code>, skip review with <code>--no-review</code>, or re-run <code>setup.sh</code> to update connected agents.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>My Linear team calls the review column "Ready for Review" or "QA" instead of "In Review"</summary>
+            <div class="faq-answer">
+              <p>
+                <code>setup.sh</code> automatically matches any workflow state whose name contains <code>review</code>. For custom names like <code>QA</code>, list your team's workflow states and copy the UUID into <code>states.inReview</code> in <code>.linear-worker.json</code>:
+              </p>
+              <pre><code>./skills/linear-worker/scripts/linear.sh states --team ENG</code></pre>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary><code>gh pr create</code> fails with authentication or repository errors</summary>
+            <div class="faq-answer">
+              <p>
+                Run <code>gh auth status</code> to verify your GitHub CLI login, and check <code>git remote -v</code> to confirm <code>origin</code> points to the right GitHub repository.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary><code>git push</code> was rejected because the branch already exists on <code>origin</code></summary>
+            <div class="faq-answer">
+              <p>
+                By design, <code>linear-worker</code> never force-pushes. Fetch and rebase/merge the remote branch manually if you want to continue it, or re-run with a fresh branch name if the old branch is stale.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>An interrupted run left a stale worktree behind under <code>.worktrees/</code></summary>
+            <div class="faq-answer">
+              <p>List and remove leftover worktrees with standard git commands:</p>
+              <pre><code>git worktree list
+git worktree remove .worktrees/&lt;branch-slug&gt;
+git worktree prune</code></pre>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>How do I work across all projects in my Linear team, or run the skill's own test suite?</summary>
+            <div class="faq-answer">
+              <p>
+                Select <code>0</code> (All projects) during <code>setup.sh</code>, pass <code>--project none</code> in non-interactive mode, or add <code>--all-projects</code> when invoking the skill. To verify the skill, scripts, installer, and site locally:
+              </p>
+              <pre><code>./tests/test_skill.sh</code></pre>
+            </div>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <!-- Right Sticky "On this page" TOC -->
+    <aside class="docs-toc" aria-label="On this page">
+      <div class="docs-toc-title">On this page</div>
+      <ul class="docs-toc-list" id="docs-toc-list">
+        <li><a class="docs-toc-link is-active" href="#overview" data-toc-link="overview">Overview &amp; Architecture</a></li>
+        <li><a class="docs-toc-link" href="#installation" data-toc-link="installation">Installation</a></li>
+        <li><a class="docs-toc-link" href="#onboarding" data-toc-link="onboarding">Multi-Agent Onboarding</a></li>
+        <li><a class="docs-toc-link" href="#cross-model-review" data-toc-link="cross-model-review">Cross-Model PR Review</a></li>
+        <li><a class="docs-toc-link" href="#workflows" data-toc-link="workflows">Workflow Modes</a></li>
+        <li><a class="docs-toc-link" href="#cli-reference" data-toc-link="cli-reference">CLI Reference</a></li>
+        <li><a class="docs-toc-link" href="#agents" data-toc-link="agents">Per-Agent Guides</a></li>
+        <li><a class="docs-toc-link" href="#configuration" data-toc-link="configuration">Configuration</a></li>
+        <li><a class="docs-toc-link" href="#troubleshooting" data-toc-link="troubleshooting">Troubleshooting &amp; FAQ</a></li>
+      </ul>
+
+      <div class="docs-toc-meta">
+        <a href="https://github.com/doronaviguy/claude-symphony-skill/blob/main/site/docs.html" target="_blank" rel="noopener noreferrer">Edit this page on GitHub ↗</a>
+        <a href="#top">↑ Back to top</a>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Shared Footer -->
+  <footer class="site-footer">
+    <div class="container container--wide site-footer-inner">
+      <div class="footer-brand-col">
+        <a class="brand" href="index.html">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <rect x="2" y="2" width="20" height="20" rx="5.5" fill="rgba(129,140,248,0.18)" stroke="currentColor" stroke-width="1.5" style="color:var(--accent)"/>
+              <path d="M7.5 16.5L16.5 7.5M7.5 11.4L11.4 7.5M12.6 16.5L16.5 12.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span>linear-worker</span>
+        </a>
+        <p class="footer-tagline">One Agent Skill for Linear-to-PR execution and cross-model PR review across Claude Code, Codex, Antigravity, OpenCode, and Pi.</p>
+        <p class="footer-meta">MIT License · Built on the Agent Skills open standard.</p>
+      </div>
+
+      <div class="footer-links-group">
+        <div class="footer-col">
+          <div class="footer-col-title">Documentation</div>
+          <a href="docs.html#overview">Overview &amp; Architecture</a>
+          <a href="docs.html#installation">Installation</a>
+          <a href="docs.html#onboarding">Multi-Agent Onboarding</a>
+          <a href="docs.html#cross-model-review">Cross-Model PR Review</a>
+        </div>
+        <div class="footer-col">
+          <div class="footer-col-title">Reference</div>
+          <a href="docs.html#workflows">Workflow Modes</a>
+          <a href="docs.html#cli-reference">CLI Reference</a>
+          <a href="docs.html#agents">Per-Agent Guides</a>
+          <a href="docs.html#troubleshooting">Troubleshooting</a>
+        </div>
+        <div class="footer-col">
+          <div class="footer-col-title">Project</div>
+          <a href="index.html">Landing Page</a>
+          <a href="https://github.com/doronaviguy/claude-symphony-skill" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
+          <a href="https://github.com/doronaviguy/claude-symphony-skill/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>
+          <a href="https://agentskills.io" target="_blank" rel="noopener noreferrer">agentskills.io</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Self-contained docs helper: instant sidebar search, mobile drawer, scrollspy -->
+  <script>
+    (function () {
+      'use strict';
+
+      var searchInput = document.getElementById('docs-search');
+      var searchWrap = document.getElementById('docs-search-wrap');
+      var searchClear = document.getElementById('docs-search-clear');
+      var searchStatus = document.getElementById('docs-search-status');
+      var navRoot = document.getElementById('docs-sidebar-nav');
+      var emptyBox = document.getElementById('docs-nav-empty');
+      var emptyQuery = document.getElementById('docs-nav-empty-query');
+
+      var sidebar = document.getElementById('docs-sidebar');
+      var backdrop = document.getElementById('docs-sidebar-backdrop');
+      var openBtn = document.getElementById('docs-drawer-open');
+      var closeBtn = document.getElementById('docs-drawer-close');
+      var mobileCurrent = document.getElementById('docs-mobile-current');
+
+      /* 1. Instant Client-Side Sidebar Search Filter */
+      function applyFilter() {
+        if (!searchInput || !navRoot) return;
+        var raw = searchInput.value || '';
+        var q = raw.trim().toLowerCase();
+        var terms = q ? q.split(/\s+/) : [];
+
+        if (searchWrap) {
+          searchWrap.classList.toggle('has-query', q.length > 0);
+        }
+
+        var groups = navRoot.querySelectorAll('[data-nav-group]');
+        var totalVisible = 0;
+
+        groups.forEach(function (group) {
+          var groupHasVisible = false;
+          var items = group.querySelectorAll('[data-nav-item]');
+
+          items.forEach(function (item) {
+            var itemText = ((item.textContent || '') + ' ' + (item.getAttribute('data-keywords') || '')).toLowerCase();
+            var subItems = item.querySelectorAll('[data-nav-subitem]');
+            var parentDirectMatch = terms.length === 0 || terms.every(function (t) { return itemText.indexOf(t) !== -1; });
+            var anySubMatch = false;
+
+            subItems.forEach(function (sub) {
+              var subText = ((sub.textContent || '') + ' ' + (sub.getAttribute('data-keywords') || '')).toLowerCase();
+              var subMatches = terms.length === 0 || terms.every(function (t) { return subText.indexOf(t) !== -1; });
+              if (terms.length === 0) {
+                sub.classList.remove('docs-nav-hidden');
+              } else if (subMatches) {
+                sub.classList.remove('docs-nav-hidden');
+                anySubMatch = true;
+              } else {
+                sub.classList.toggle('docs-nav-hidden', !parentDirectMatch);
+              }
+            });
+
+            var showItem = parentDirectMatch || anySubMatch;
+            item.classList.toggle('docs-nav-hidden', !showItem);
+            if (showItem) {
+              groupHasVisible = true;
+              totalVisible += 1;
+            }
+          });
+
+          group.classList.toggle('docs-nav-hidden', !groupHasVisible);
+        });
+
+        if (emptyBox) {
+          emptyBox.classList.toggle('is-visible', q.length > 0 && totalVisible === 0);
+          if (emptyQuery) emptyQuery.textContent = '"' + raw.trim() + '"';
+        }
+        if (searchStatus) {
+          if (q.length > 0 && totalVisible > 0) {
+            searchStatus.textContent = totalVisible + (totalVisible === 1 ? ' matching section' : ' matching sections');
+            searchStatus.classList.add('is-visible');
+          } else {
+            searchStatus.textContent = '';
+            searchStatus.classList.remove('is-visible');
+          }
+        }
+      }
+
+      if (searchInput) {
+        searchInput.addEventListener('input', applyFilter);
+        searchInput.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') {
+            searchInput.value = '';
+            applyFilter();
+            searchInput.blur();
+          }
+        });
+      }
+
+      if (searchClear && searchInput) {
+        searchClear.addEventListener('click', function () {
+          searchInput.value = '';
+          applyFilter();
+          searchInput.focus();
+        });
+      }
+
+      /* Keyboard "/" shortcut to focus docs filter */
+      document.addEventListener('keydown', function (e) {
+        if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          var tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+          if (tag === 'input' || tag === 'textarea' || (document.activeElement && document.activeElement.isContentEditable)) {
+            return;
+          }
+          if (searchInput) {
+            e.preventDefault();
+            if (window.innerWidth < 1024 && sidebar && !sidebar.classList.contains('is-open')) {
+              setDrawerOpen(true);
+            }
+            searchInput.focus();
+            searchInput.select();
+          }
+        } else if (e.key === 'Escape' && sidebar && sidebar.classList.contains('is-open')) {
+          setDrawerOpen(false);
+        }
+      });
+
+      /* 2. Mobile Collapsible Sidebar Drawer */
+      function setDrawerOpen(open) {
+        if (!sidebar) return;
+        sidebar.classList.toggle('is-open', open);
+        if (backdrop) backdrop.classList.toggle('is-open', open);
+        if (openBtn) openBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        document.body.style.overflow = open ? 'hidden' : '';
+      }
+
+      if (openBtn) openBtn.addEventListener('click', function () { setDrawerOpen(true); });
+      if (closeBtn) closeBtn.addEventListener('click', function () { setDrawerOpen(false); });
+      if (backdrop) backdrop.addEventListener('click', function () { setDrawerOpen(false); });
+
+      if (navRoot) {
+        navRoot.addEventListener('click', function (e) {
+          if (e.target && e.target.closest('a') && window.innerWidth < 1024) {
+            setDrawerOpen(false);
+          }
+        });
+      }
+
+      /* 3. Scrollspy for Left Sidebar + Right "On this page" TOC */
+      var sections = Array.prototype.slice.call(document.querySelectorAll('.docs-section[id]'));
+      var sidebarLinks = document.querySelectorAll('[data-section-link]');
+      var tocLinks = document.querySelectorAll('[data-toc-link]');
+
+      function setActiveSection(id) {
+        sidebarLinks.forEach(function (link) {
+          link.classList.toggle('is-active', link.getAttribute('data-section-link') === id);
+        });
+        tocLinks.forEach(function (link) {
+          link.classList.toggle('is-active', link.getAttribute('data-toc-link') === id);
+        });
+        if (mobileCurrent) {
+          var sec = document.getElementById(id);
+          if (sec && sec.getAttribute('data-section-title')) {
+            mobileCurrent.textContent = sec.getAttribute('data-section-title');
+          }
+        }
+      }
+
+      if (sections.length > 0) {
+        var ticking = false;
+        function updateActiveFromScroll() {
+          ticking = false;
+          var offset = 120;
+          var currentId = sections[0].id;
+          for (var i = 0; i < sections.length; i++) {
+            var rect = sections[i].getBoundingClientRect();
+            if (rect.top <= offset) {
+              currentId = sections[i].id;
+            } else {
+              break;
+            }
+          }
+          if ((window.innerHeight + window.scrollY) >= (document.documentElement.scrollHeight - 24)) {
+            currentId = sections[sections.length - 1].id;
+          }
+          setActiveSection(currentId);
+        }
+
+        window.addEventListener('scroll', function () {
+          if (!ticking) {
+            ticking = true;
+            window.requestAnimationFrame(updateActiveFromScroll);
+          }
+        }, { passive: true });
+
+        updateActiveFromScroll();
+      }
+    })();
+  </script>
+</body>
+</html>

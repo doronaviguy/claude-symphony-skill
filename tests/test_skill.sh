@@ -52,6 +52,17 @@ assert_contains() {
   fi
 }
 
+assert_file_contains() {
+  local path="$1"
+  local needle="$2"
+  local label="$3"
+  if grep -qF -- "$needle" "$path"; then
+    pass "$label"
+  else
+    fail "${label} (expected ${path} to contain: '${needle}')"
+  fi
+}
+
 assert_file() {
   local path="$1"
   local label="$2"
@@ -837,6 +848,132 @@ assert_contains "$cli_log_text" "codex:exec -s read-only -m o3 -o " "review.sh d
 assert_contains "$cli_log_text" "agy:-p --mode plan --model gemini-2.5-pro --output-format text" "review.sh dispatches verified Antigravity CLI flags"
 assert_contains "$cli_log_text" "opencode:run -m anthropic/claude-sonnet-4-6" "review.sh dispatches verified OpenCode CLI flags"
 assert_contains "$cli_log_text" "pi:-p --no-session --no-tools --model sonnet" "review.sh dispatches verified Pi CLI flags"
+
+# ===========================================================================
+# 7. Website, Documentation Hub & GitHub Pages Workflow
+# ===========================================================================
+printf '\n7. Website, documentation hub, and GitHub Pages workflow\n'
+
+SITE_DIR="${REPO_ROOT}/site"
+PAGES_YML="${REPO_ROOT}/.github/workflows/pages.yml"
+DOCS_HTML="${SITE_DIR}/docs.html"
+DOCS_CSS="${SITE_DIR}/docs.css"
+INDEX_HTML="${SITE_DIR}/index.html"
+
+assert_file "$DOCS_HTML" "site/docs.html exists"
+assert_file "$DOCS_CSS" "site/docs.css exists"
+assert_file "$PAGES_YML" ".github/workflows/pages.yml exists"
+
+assert_file_contains "$DOCS_HTML" 'href="styles.css"' "docs.html links shared styles.css"
+assert_file_contains "$DOCS_HTML" 'href="docs.css"' "docs.html links docs.css"
+assert_file_contains "$DOCS_HTML" 'src="app.js"' "docs.html loads shared app.js"
+assert_file_contains "$DOCS_HTML" 'href="favicon.svg"' "docs.html links favicon.svg"
+assert_file_contains "$DOCS_HTML" 'href="index.html"' "docs.html links back to index.html"
+assert_file_contains "$DOCS_HTML" 'data-theme-toggle' "docs.html includes shared theme toggle"
+assert_file_contains "$DOCS_HTML" 'id="docs-search"' "docs.html includes client-side sidebar search filter"
+
+for section_id in overview installation onboarding cross-model-review workflows cli-reference agents configuration troubleshooting; do
+  assert_file_contains "$DOCS_HTML" "id=\"${section_id}\"" "docs.html contains section #${section_id}"
+done
+
+# Verify every internal #anchor href in docs.html resolves to an id in docs.html
+docs_missing_anchors=""
+while IFS= read -r anchor; do
+  [ -n "$anchor" ] || continue
+  if ! grep -qF "id=\"${anchor}\"" "$DOCS_HTML"; then
+    docs_missing_anchors="${docs_missing_anchors} #${anchor}"
+  fi
+done < <(grep -Eo 'href="#[-a-zA-Z0-9_]+"' "$DOCS_HTML" | sed 's/href="#//; s/"$//' | sort -u)
+
+if [ -z "$docs_missing_anchors" ]; then
+  pass "all internal #anchor links in site/docs.html resolve cleanly"
+else
+  fail "broken internal anchor(s) in site/docs.html:${docs_missing_anchors}"
+fi
+
+# Verify GitHub Pages workflow configuration
+assert_file_contains "$PAGES_YML" "workflow_dispatch" "pages.yml supports manual workflow_dispatch"
+assert_file_contains "$PAGES_YML" "pages: write" "pages.yml grants pages: write permission"
+assert_file_contains "$PAGES_YML" "id-token: write" "pages.yml grants id-token: write permission"
+assert_file_contains "$PAGES_YML" "demo/linear-worker-demo.mp4" "pages.yml bundles demo MP4 into _site/media/"
+assert_file_contains "$PAGES_YML" "demo/linear-worker-demo.gif" "pages.yml bundles demo GIF into _site/media/"
+assert_file_contains "$PAGES_YML" "demo/poster.png" "pages.yml bundles poster.png into _site/media/"
+assert_file_contains "$PAGES_YML" "_site/.nojekyll" "pages.yml ensures _site/.nojekyll exists"
+assert_file_contains "$PAGES_YML" "actions/upload-pages-artifact@v3" "pages.yml uses actions/upload-pages-artifact@v3"
+assert_file_contains "$PAGES_YML" "actions/deploy-pages@v4" "pages.yml uses actions/deploy-pages@v4"
+
+# Verify README links to GitHub Pages website & docs
+assert_file_contains "${REPO_ROOT}/README.md" "https://doronaviguy.github.io/claude-symphony-skill/" "README.md links to live GitHub Pages website"
+assert_file_contains "${REPO_ROOT}/README.md" "https://doronaviguy.github.io/claude-symphony-skill/docs.html" "README.md links to live documentation hub"
+
+# Landing page & shared site assets (checked when present / post-merge)
+if [ -f "$INDEX_HTML" ]; then
+  assert_file "${SITE_DIR}/styles.css" "site/styles.css exists"
+  assert_file "${SITE_DIR}/app.js" "site/app.js exists"
+  assert_file "${SITE_DIR}/favicon.svg" "site/favicon.svg exists"
+
+  assert_file_contains "$INDEX_HTML" 'href="styles.css"' "index.html links styles.css"
+  assert_file_contains "$INDEX_HTML" 'src="app.js"' "index.html loads app.js"
+  assert_file_contains "$INDEX_HTML" 'docs.html' "index.html links to docs.html"
+  assert_file_contains "$INDEX_HTML" 'media/linear-worker-demo.mp4' "index.html references media/linear-worker-demo.mp4"
+  assert_file_contains "$INDEX_HTML" 'media/poster.png' "index.html references media/poster.png"
+
+  # Verify relative asset references across both HTML files resolve on disk
+  rel_missing=""
+  for html_file in "$INDEX_HTML" "$DOCS_HTML"; do
+    while IFS= read -r ref; do
+      [ -n "$ref" ] || continue
+      ref_path="${ref%%#*}"
+      ref_path="${ref_path%%\?*}"
+      [ -n "$ref_path" ] || continue
+      case "$ref_path" in
+        http://*|https://*|mailto:*|tel:*|javascript:*|data:*|media/*) continue ;;
+      esac
+      if [ ! -f "${SITE_DIR}/${ref_path}" ]; then
+        rel_missing="${rel_missing} $(basename "$html_file")->${ref_path}"
+      fi
+    done < <(grep -Eo '(href|src)="[^"]+"' "$html_file" | sed 's/^[a-z]*="//; s/"$//' | sort -u)
+  done
+
+  if [ -z "$rel_missing" ]; then
+    pass "all relative links in site/index.html and site/docs.html resolve cleanly"
+  else
+    fail "broken relative link(s) in site/:${rel_missing}"
+  fi
+
+  # Verify cross-page docs.html#<anchor> links from index.html resolve in docs.html
+  cross_missing=""
+  while IFS= read -r anchor; do
+    [ -n "$anchor" ] || continue
+    if ! grep -qF "id=\"${anchor}\"" "$DOCS_HTML"; then
+      cross_missing="${cross_missing} docs.html#${anchor}"
+    fi
+  done < <(grep -Eo 'href="docs\.html#[-a-zA-Z0-9_]+"' "$INDEX_HTML" | sed 's/href="docs\.html#//; s/"$//' | sort -u)
+
+  if [ -z "$cross_missing" ]; then
+    pass "all docs.html#anchor links in site/index.html resolve in site/docs.html"
+  else
+    fail "broken cross-page anchor(s) from index.html:${cross_missing}"
+  fi
+fi
+
+# Hygiene scan across all existing site/ files and pages.yml (zero leaked secrets/UUIDs)
+site_scan_files=("$PAGES_YML")
+for f in "${SITE_DIR}"/*.html "${SITE_DIR}"/*.css "${SITE_DIR}"/*.js "${SITE_DIR}"/*.svg; do
+  [ -f "$f" ] && site_scan_files+=("$f")
+done
+
+if grep -En '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}' "${site_scan_files[@]}" >/dev/null 2>&1; then
+  fail "found hardcoded UUID in site/ or pages.yml"
+else
+  pass "zero hardcoded UUIDs in site/ and .github/workflows/pages.yml"
+fi
+
+if grep -En 'lin_api_[A-Za-z0-9]{16,}|a74f83e9f4e4|CLA-5|CLA-XX|claude-symphony/issue' "${site_scan_files[@]}" >/dev/null 2>&1; then
+  fail "found leaked secret or legacy slug in site/ or pages.yml"
+else
+  pass "zero leaked secrets or legacy slugs in site/ and .github/workflows/pages.yml"
+fi
 
 # ===========================================================================
 # Summary
