@@ -285,6 +285,7 @@ Options:
                              reads LINEAR_API_KEY from env, .env, or prompts.
   --team <key|id>            Linear team key (e.g. ENG) or UUID
   --project <name|id|none>   Linear project name, slugId, UUID, or "none" for team-wide
+  --create-project <name>    Create a new Linear project board for the team if needed
   --base-branch <branch>     Default git base branch (auto-detected if omitted)
   --agents <csv|all>         AI agents to connect (claude,codex,antigravity,opencode,pi, or all)
                              Defaults to detected CLIs on PATH (or claude,codex,antigravity)
@@ -322,6 +323,7 @@ main() {
   local team_selector=""
   local project_selector=""
   local project_explicit=0
+  local create_project_name=""
   local base_branch=""
   local agents_arg=""
   local agents_explicit=0
@@ -345,6 +347,7 @@ main() {
       --api-key) shift; [ $# -gt 0 ] || die "--api-key requires a value"; api_key="$1" ;;
       --team) shift; [ $# -gt 0 ] || die "--team requires a value"; team_selector="$1" ;;
       --project) shift; [ $# -gt 0 ] || die "--project requires a value"; project_selector="$1"; project_explicit=1 ;;
+      --create-project) shift; [ $# -gt 0 ] || die "--create-project requires a board name"; create_project_name="$1" ;;
       --base-branch) shift; [ $# -gt 0 ] || die "--base-branch requires a value"; base_branch="$1" ;;
       --agents) shift; [ $# -gt 0 ] || die "--agents requires a value"; agents_arg="$1"; agents_explicit=1 ;;
       --builder) shift; [ $# -gt 0 ] || die "--builder requires a value"; builder_arg="$1"; builder_explicit=1 ;;
@@ -438,12 +441,30 @@ main() {
   team_name="$(printf '%s' "$selected_team_json" | jq -r '.name')"
   info "Team: [${team_key}] ${team_name}"
 
-  # 4. Select optional project
+  # 4. Select optional project (or create a new board)
   local projects_json project_count selected_project_json="null"
   projects_json="$(LINEAR_API_KEY="$api_key" bash "$LINEAR_SH" projects --team "$team_id")"
   project_count="$(printf '%s' "$projects_json" | jq 'length')"
 
-  if [ "$project_explicit" -eq 1 ]; then
+  if [ -n "$create_project_name" ]; then
+    local existing_proj
+    existing_proj="$(printf '%s' "$projects_json" | jq --arg sel "$create_project_name" '
+      map(select((.name | ascii_downcase) == ($sel | ascii_downcase) or (.slugId | ascii_downcase) == ($sel | ascii_downcase))) | .[0] // empty
+    ')"
+    if [ -n "$existing_proj" ]; then
+      info "Found existing project board: ${create_project_name}"
+      selected_project_json="$existing_proj"
+    elif [ "$dry_run" -eq 1 ]; then
+      info "[dry-run] Would create Linear project board: ${create_project_name}"
+      selected_project_json="$(jq -n --arg name "$create_project_name" '{id: "<to-be-created>", slugId: "<to-be-created>", name: $name}')"
+    else
+      info "Creating Linear project board: ${create_project_name}..."
+      local created_proj_resp
+      created_proj_resp="$(LINEAR_API_KEY="$api_key" bash "$LINEAR_SH" create-project --name "$create_project_name" --team "$team_id")"
+      selected_project_json="$(printf '%s' "$created_proj_resp" | jq '.project')"
+      info "Created board: $(printf '%s' "$selected_project_json" | jq -r '.name')"
+    fi
+  elif [ "$project_explicit" -eq 1 ]; then
     local lower_proj
     lower_proj="$(to_lower "$project_selector")"
     if [ "$lower_proj" = "none" ] || [ -z "$project_selector" ]; then
@@ -456,20 +477,41 @@ main() {
     fi
   elif [ "$project_count" -eq 1 ] && [ "$non_interactive" -eq 1 ]; then
     selected_project_json="$(printf '%s' "$projects_json" | jq '.[0]')"
-  elif [ "$project_count" -gt 0 ] && [ "$non_interactive" -eq 0 ] && [ -t 0 ]; then
+  elif [ "$non_interactive" -eq 0 ] && [ -t 0 ]; then
+    local default_board_name
+    default_board_name="$(basename "$repo_root")"
     info ""
-    info "Available projects for team ${team_key}:"
+    info "Available projects (boards) for team ${team_key}:"
     info "  0) All projects (team-wide queue)"
-    printf '%s' "$projects_json" | jq -r 'to_entries[] | "  \(.key + 1)) \(.value.name) (\(.value.state // "active"))"'
-    printf 'Select project [0-%s] (default 0): ' "$project_count"
+    if [ "$project_count" -gt 0 ]; then
+      printf '%s' "$projects_json" | jq -r 'to_entries[] | "  \(.key + 1)) \(.value.name) (\(.value.state // "active"))"'
+    fi
+    info "  c) Create a new Linear project board (default name: ${default_board_name})"
+    printf 'Select project [0-%s, or c] (default 0): ' "$project_count"
     local proj_idx
     IFS= read -r proj_idx
     proj_idx="${proj_idx:-0}"
-    if ! printf '%s' "$proj_idx" | grep -Eq '^[0-9]+$' || [ "$proj_idx" -lt 0 ] || [ "$proj_idx" -gt "$project_count" ]; then
-      die "invalid project selection: ${proj_idx}"
-    fi
-    if [ "$proj_idx" -gt 0 ]; then
-      selected_project_json="$(printf '%s' "$projects_json" | jq --argjson idx "$((proj_idx - 1))" '.[$idx]')"
+    if [ "$proj_idx" = "c" ] || [ "$proj_idx" = "C" ]; then
+      printf 'New board name [default: %s]: ' "$default_board_name"
+      local new_board_name
+      IFS= read -r new_board_name || true
+      new_board_name="${new_board_name:-$default_board_name}"
+      if [ "$dry_run" -eq 1 ]; then
+        info "[dry-run] Would create Linear project board: ${new_board_name}"
+        selected_project_json="$(jq -n --arg name "$new_board_name" '{id: "<to-be-created>", slugId: "<to-be-created>", name: $name}')"
+      else
+        local created_proj_resp
+        created_proj_resp="$(LINEAR_API_KEY="$api_key" bash "$LINEAR_SH" create-project --name "$new_board_name" --team "$team_id")"
+        selected_project_json="$(printf '%s' "$created_proj_resp" | jq '.project')"
+        info "Created board: $(printf '%s' "$selected_project_json" | jq -r '.name')"
+      fi
+    else
+      if ! printf '%s' "$proj_idx" | grep -Eq '^[0-9]+$' || [ "$proj_idx" -lt 0 ] || [ "$proj_idx" -gt "$project_count" ]; then
+        die "invalid project selection: ${proj_idx}"
+      fi
+      if [ "$proj_idx" -gt 0 ]; then
+        selected_project_json="$(printf '%s' "$projects_json" | jq --argjson idx "$((proj_idx - 1))" '.[$idx]')"
+      fi
     fi
   fi
 

@@ -363,6 +363,26 @@ Slice your Linear backlog by label, cycle, assignee, or team before picking or b
 
 Supported filter flags: `--label <name>`, `--cycle current`, `--assignee me|unassigned`, `--team <KEY>`, `--project <ID>`, `--all-projects`, plus review overrides `--with-review`, `--no-review`, `--reviewer <agent>`.
 
+### 10. Track Current Conversation (Auto-Create Board & Ticket)
+
+Already deep into debugging or building something in your chat session and realize it is not tracked in Linear yet — or working in a brand-new repo with no Linear board?
+
+```text
+# Ensure a board exists, match an existing ticket or create a new one from this chat
+> /linear-worker track
+
+# Append current conversation progress directly to an existing ticket
+> /linear-worker track ENG-142
+
+# Force a brand-new ticket on a specific board (creates the board if it doesn't exist)
+> /linear-worker track --new --board "Payments API"
+```
+
+**What happens end-to-end:**
+- Runs `scripts/linear.sh ensure-board`: reuses your configured board, matches an existing team project named after the repository, or **creates a new Linear project board automatically** and saves it to `.linear-worker.json`.
+- Checks the current git branch, open PR, and `scripts/linear.sh search` for an existing matching ticket.
+- If a matching ticket exists, appends a structured progress update (decisions, files touched, PR link, next steps) and syncs workflow state; otherwise creates a cleanly scoped ticket with context, plan, and acceptance criteria.
+
 ---
 
 ## How It Works
@@ -523,7 +543,11 @@ You can run the bundled CLIs directly from your terminal to inspect Linear or tr
 ./skills/linear-worker/scripts/linear.sh issues --format table
 ./skills/linear-worker/scripts/linear.sh issues --label bug --cycle current
 ./skills/linear-worker/scripts/linear.sh issue ENG-142
+./skills/linear-worker/scripts/linear.sh search "webhook" --format table
+./skills/linear-worker/scripts/linear.sh ensure-board --name "API Platform"
+./skills/linear-worker/scripts/linear.sh create-project --name "Payments API" --team ENG --save
 ./skills/linear-worker/scripts/linear.sh set-state ENG-142 inReview
+./skills/linear-worker/scripts/linear.sh update-issue ENG-142 --priority 2 --state inProgress
 ./skills/linear-worker/scripts/linear.sh comment ENG-142 "PR ready: https://github.com/..."
 ./skills/linear-worker/scripts/linear.sh create-issue --title "Follow-up: add metrics" --parent ENG-142
 

@@ -137,7 +137,7 @@
             <li data-nav-item data-keywords="workflow modes use cases interactive auto-pick go specific ticket parallel batch bugfix hotfix pr-review follow-up plan dry-run filtered queue">
               <a class="docs-nav-link" href="#workflows" data-section-link="workflows">5. Workflow Modes</a>
               <ul class="docs-nav-sublist">
-                <li data-nav-subitem data-keywords="modes summary table all 9 modes"><a class="docs-nav-sublink" href="#modes-matrix">All 9 Modes Matrix</a></li>
+                <li data-nav-subitem data-keywords="modes summary table all 10 modes track board conversation"><a class="docs-nav-sublink" href="#modes-matrix">All 10 Modes Matrix</a></li>
                 <li data-nav-subitem data-keywords="interactive auto specific batch bugfix hotfix review plan filtered"><a class="docs-nav-sublink" href="#modes-examples">Commands &amp; Walkthroughs</a></li>
               </ul>
             </li>
@@ -191,7 +191,7 @@
       <div class="docs-hero">
         <div class="docs-eyebrow">
           <span class="badge badge-accent">Agent Skills Standard</span>
-          <span class="badge badge-emerald">v2.1.0 · 5 Agents</span>
+          <span class="badge badge-emerald">v2.2.0 · 5 Agents</span>
         </div>
         <h1>linear-worker Documentation</h1>
         <p class="docs-hero-lead">
@@ -670,7 +670,7 @@ Setup complete!</code></pre>
           All examples below show <code>/linear-worker</code> (Claude Code &amp; Antigravity), which maps directly to <code>$linear-worker</code> in Codex, <code>/skill:linear-worker</code> in Pi, or natural-language prompts in OpenCode and any agent.
         </p>
 
-        <h3 id="modes-matrix">All 9 Workflow Modes <a class="heading-anchor" href="#modes-matrix" aria-label="Link to All 9 Modes Matrix">#</a></h3>
+        <h3 id="modes-matrix">All 10 Workflow Modes <a class="heading-anchor" href="#modes-matrix" aria-label="Link to All 10 Modes Matrix">#</a></h3>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
@@ -722,7 +722,12 @@ Setup complete!</code></pre>
                 <td>Outputs a concrete file-by-file plan &amp; test strategy with <strong>zero</strong> Linear, git, or file mutations.</td>
               </tr>
               <tr>
-                <td><strong>9. Filtered queues</strong></td>
+                <td><strong>9. Track conversation</strong></td>
+                <td><code>track</code>, <code>track ENG-142</code>, <code>track --new</code>, <code>track --board "Web App"</code></td>
+                <td>Ensures a Linear project board exists (creating one if none is known), updates a matching ticket with chat progress, or creates the right new ticket.</td>
+              </tr>
+              <tr>
+                <td><strong>10. Filtered queues</strong></td>
                 <td><code>--label</code>, <code>--cycle current</code>, <code>--assignee</code></td>
                 <td>Filters the Linear backlog before interactive triage, auto-pick, or parallel batching.</td>
               </tr>
@@ -772,7 +777,18 @@ Setup complete!</code></pre>
 /linear-worker ENG-205 --dry-run</code></pre>
         <p>Inspects the ticket and relevant codebase files, prints a concrete file-by-file implementation plan, edge cases, and test strategy, and exits with zero mutations to Linear, git, or disk.</p>
 
-        <h4 class="mode-head"><span class="mode-num">9</span> Filtered Queues</h4>
+        <h4 class="mode-head"><span class="mode-num">9</span> Track Conversation (Auto-Create Board &amp; Ticket)</h4>
+        <pre><code># Auto-ensure board, match existing ticket or create a new one from this chat
+/linear-worker track
+
+# Append progress from this conversation to an existing ticket
+/linear-worker track ENG-142
+
+# Force a new ticket on a specific board (creating the board if missing)
+/linear-worker track --new --board "Payments API"</code></pre>
+        <p>Runs <code>scripts/linear.sh ensure-board</code> to reuse a configured board, match an existing project by repo name, or create a brand-new Linear project board and save it to <code>.linear-worker.json</code>. It then checks your branch, open PR, and <code>linear.sh search</code> to either append a structured progress comment to the matching ticket or create a well-scoped new ticket.</p>
+
+        <h4 class="mode-head"><span class="mode-num">10</span> Filtered Queues</h4>
         <pre><code># Tech debt Friday — pick from tech-debt tickets
 /linear-worker --label tech-debt
 
@@ -840,6 +856,11 @@ Setup complete!</code></pre>
                 <td>Fetches full details for one issue (description, labels, cycle, parent, children, latest 20 comments).</td>
               </tr>
               <tr>
+                <td><code>search</code></td>
+                <td><code>&lt;query&gt;</code>, <code>--team &lt;key|id&gt;</code>, <code>--project &lt;id&gt;</code>, <code>--all-projects</code>, <code>--include-done</code>, <code>--limit &lt;N&gt;</code>, <code>--format &lt;table|json&gt;</code></td>
+                <td>Searches open Linear issues by title or description (case-insensitive) to avoid duplicate tickets when running <code>track</code>.</td>
+              </tr>
+              <tr>
                 <td><code>set-state</code></td>
                 <td><code>&lt;ID|UUID&gt; &lt;state&gt;</code></td>
                 <td>Transitions an issue; accepts canonical keys (<code>inProgress</code>, <code>inReview</code>, <code>done</code>), state names, or UUIDs.</td>
@@ -851,8 +872,23 @@ Setup complete!</code></pre>
               </tr>
               <tr>
                 <td><code>create-issue</code></td>
-                <td><code>--title &lt;text&gt;</code> (required), <code>--description &lt;text&gt;</code>, <code>--team &lt;key|id&gt;</code>, <code>--project &lt;id&gt;</code>, <code>--no-project</code>, <code>--priority &lt;0-4&gt;</code>, <code>--state &lt;name|key|id&gt;</code>, <code>--parent &lt;ID|UUID&gt;</code></td>
+                <td><code>--title &lt;text&gt;</code> (required), <code>--description &lt;text&gt;</code>, <code>--description-file &lt;path|-&gt;</code>, <code>--team &lt;key|id&gt;</code>, <code>--project &lt;id&gt;</code>, <code>--no-project</code>, <code>--priority &lt;0-4&gt;</code>, <code>--state &lt;name|key|id&gt;</code>, <code>--parent &lt;ID|UUID&gt;</code></td>
                 <td>Creates a new Linear issue or linked sub-issue.</td>
+              </tr>
+              <tr>
+                <td><code>update-issue</code></td>
+                <td><code>&lt;ID|UUID&gt;</code>, <code>--title &lt;text&gt;</code>, <code>--description &lt;text&gt;</code>, <code>--description-file &lt;path|-&gt;</code>, <code>--priority &lt;0-4&gt;</code>, <code>--state &lt;state&gt;</code>, <code>--project &lt;id&gt;</code></td>
+                <td>Updates fields on an existing Linear ticket.</td>
+              </tr>
+              <tr>
+                <td><code>create-project</code></td>
+                <td><code>--name &lt;name&gt;</code> (required), <code>--team &lt;key|id&gt;</code>, <code>--description &lt;text&gt;</code>, <code>--save</code></td>
+                <td>Creates a new Linear project board on the team and optionally saves it to <code>.linear-worker.json</code>.</td>
+              </tr>
+              <tr>
+                <td><code>ensure-board</code></td>
+                <td><code>--name &lt;name&gt;</code>, <code>--team &lt;key|id&gt;</code>, <code>--description &lt;text&gt;</code>, <code>--no-create</code>, <code>--no-save</code></td>
+                <td>Reuses the configured board, matches an existing project by repo/board name, or creates a new board and saves it to <code>.linear-worker.json</code>.</td>
               </tr>
               <tr>
                 <td><code>config</code></td>
@@ -896,6 +932,11 @@ Setup complete!</code></pre>
                 <td><code>--project &lt;name|id|none&gt;</code></td>
                 <td><code>none</code> (all)</td>
                 <td>Linear project name, slugId, UUID, or <code>none</code> for team-wide queue.</td>
+              </tr>
+              <tr>
+                <td><code>--create-project &lt;name&gt;</code></td>
+                <td><em>none</em></td>
+                <td>Creates a new Linear project board for the team during onboarding (reuses it if it already exists).</td>
               </tr>
               <tr>
                 <td><code>--base-branch &lt;branch&gt;</code></td>

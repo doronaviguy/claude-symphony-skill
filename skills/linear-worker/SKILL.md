@@ -1,11 +1,11 @@
 ---
 name: linear-worker
-description: Pick Linear issues, implement them in isolated git worktrees, run tests, open GitHub pull requests, run automated second-model PR reviews with an optional auto-fix loop, and move tickets to In Review. Supports interactive pick, auto-pick, specific ticket, parallel batch, bugfix/hotfix, cross-model PR review, PR review follow-up, plan-only dry-run, and filtered queues across Claude Code, Codex, Antigravity, OpenCode, and Pi.
+description: Pick Linear issues, implement them in isolated git worktrees, run tests, open GitHub pull requests, run automated second-model PR reviews with an optional auto-fix loop, track the current conversation into a new or existing Linear ticket (creating a project board automatically if none exists), and move tickets to In Review across Claude Code, Codex, Antigravity, OpenCode, and Pi.
 license: MIT
 compatibility: Requires git, gh (GitHub CLI), jq, curl, and a LINEAR_API_KEY in .env or environment. Second-model PR review uses a second installed coding agent CLI (claude, codex, agy, opencode, or pi).
 metadata:
   author: doronaviguy
-  version: "2.1.0"
+  version: "2.2.0"
 ---
 
 # Linear Worker
@@ -40,6 +40,7 @@ Parse the user's invocation arguments or natural-language request into one of th
 | **Cross-Model PR Review** | `pr-review #87`, `pr-review ENG-142 --reviewer codex` | Run an independent second-model review on an existing PR via `scripts/review.sh`, post structured findings to GitHub & Linear, and optionally fix blocking items. |
 | **PR review follow-up** | `review ENG-42`, `review #87` | Check out the existing PR branch in an isolated worktree, inspect all unresolved review comments (`gh pr view` / `gh api`), fix each item with focused commits, re-run tests, push, and reply on the PR and Linear issue. |
 | **Plan-only / dry-run** | `plan ENG-42`, `--dry-run` | Fetch the issue, inspect the codebase, and output a concrete file-by-file plan and test strategy. Do **not** change Linear status, create branches, or edit code. |
+| **Track conversation** | `track`, `track ENG-42`, `track --new`, `track --board "Web App"` | Ensure a Linear project board exists (creating one automatically if none is configured), match the current conversation/branch to an existing ticket to update it, or create a well-scoped new ticket on the board. |
 | **Filtered queue** | `--label tech-debt`, `--cycle current`, `--assignee me`, `--assignee unassigned`, `--team ENG`, `--all-projects` | Pass filter flags to `scripts/linear.sh issues` before presenting or auto-picking. |
 
 **Review Modifiers (combinable with any execution mode):**
@@ -74,6 +75,7 @@ When executing **Parallel batch** mode, give every issue its own distinct branch
 
 ### Step 1: Select Issue(s) (Main Conversation)
 
+- For **Track conversation** (`track`, `track ENG-42`, `track --new`, `track --board "<Name>"`), jump directly to the **Track Conversation Flow** below.
 - For **Cross-Model PR Review** (`pr-review #87` or `pr-review ENG-142 --reviewer codex`), jump directly to the **Cross-Model PR Review Flow** below.
 - For **PR review follow-up** (`review ENG-42` or `review #87`), locate the open PR via `gh pr list --search "ENG-42"` or `gh pr view 87 --json number,headRefName,url,title,reviews,comments` and jump to the **PR Review Follow-Up Flow** below.
 - For **Specific ticket** (`ENG-42`), fetch full details:
@@ -218,6 +220,78 @@ Tests:    <summary of tests passed>
 ```
 
 For **Parallel batch** mode, print one compact summary table covering every processed issue, its PR link, review verdict, test status, and any issue that needs manual attention.
+
+## Track Conversation Flow (`track [ID | --new | --board <name>]`)
+
+Use this flow whenever the user runs `track` (e.g., `/linear-worker track`, `$linear-worker track ENG-142`, `/skill:linear-worker track --new`) to capture the current conversation's work in Linear — either by updating an existing ticket or creating the right new ticket, bootstrapping a Linear board first if none is known yet.
+
+1. **Ensure a Linear board (project) exists**:
+   - Run `ensure-board` (pass `--name "<Name>"` if the user specified `--board` or `--create-board`; otherwise it uses the configured `.linear-worker.json` project, matches an existing project named after the repository, or creates a new Linear project board automatically and saves it into `.linear-worker.json`):
+     ```bash
+     "$SKILL_DIR/scripts/linear.sh" ensure-board [--name "<BoardName>"]
+     ```
+   - If `LINEAR_API_KEY` is missing, prompt the user to set `.env` or run `"$SKILL_DIR/scripts/setup.sh"` first.
+   - Note whether `status` returned `"configured"`, `"matched"`, or `"created"` so you can report it clearly.
+
+2. **Collect current conversation & repo context**:
+   - Summarize what is happening in the current conversation: the goal or bug, key decisions made, plan/acceptance criteria, and remaining work.
+   - Inspect lightweight git state (read-only): current branch (`git branch --show-current`), changed files (`git status -s`), recent commits on the branch (`git log -n 5 --oneline`), and any open PR for the current branch (`gh pr view --json number,url,state 2>/dev/null || true`).
+
+3. **Find an existing matching ticket (unless `--new` was passed)**:
+   - **Explicit ID**: If the user passed an identifier (e.g., `track ENG-142`), fetch it via `"$SKILL_DIR/scripts/linear.sh" issue ENG-142`.
+   - **Branch ID**: If the current git branch contains a Linear key (e.g., `feat/ENG-142-...`), fetch it via `"$SKILL_DIR/scripts/linear.sh" issue ENG-142`.
+   - **Topic search**: Otherwise search open tickets on the board via:
+     ```bash
+     "$SKILL_DIR/scripts/linear.sh" search "<concise keywords>" --format json
+     ```
+     and check recent open issues (`"$SKILL_DIR/scripts/linear.sh" issues --state-type backlog,unstarted,started --format json`) to avoid creating a duplicate.
+   - If there is an ambiguous close match, briefly confirm with the user whether to update it or create a new ticket; if the match is clear (same branch/PR/topic), update it directly.
+
+4. **Update the existing ticket OR create the right new ticket**:
+   - **When updating an existing ticket (`<ID>`)**:
+     - Post a concise, structured progress update via stdin so markdown/quotes are safely escaped:
+       ```bash
+       "$SKILL_DIR/scripts/linear.sh" comment "<ID>" --body-file - <<'EOF'
+       ## Progress Update
+       - Summary of what was discussed or implemented
+       - Files / commits touched (if any)
+       - PR link (if open)
+       - Next steps
+       EOF
+       ```
+     - If the user asked to expand or rewrite the ticket scope, update it via `"$SKILL_DIR/scripts/linear.sh" update-issue "<ID>" --description-file -`.
+     - Sync workflow state if appropriate (`inProgress` when code changes are underway locally, `inReview` when a PR is open).
+   - **When creating a new ticket**:
+     - Choose an accurate initial state (`inReview` if a PR is already open, `inProgress` if edits/commits already started in this conversation, otherwise `Todo`).
+     - Create the ticket on the ensured board using `--description-file -`:
+       ```bash
+       "$SKILL_DIR/scripts/linear.sh" create-issue \
+         --title "<concise actionable title>" \
+         --state "<Todo|inProgress|inReview>" \
+         --priority "<1-4>" \
+         --description-file - <<'EOF'
+       ## Context
+       <Why this work matters / summary from conversation>
+
+       ## Scope & Plan
+       - <Concrete item 1>
+       - <Concrete item 2>
+
+       ## Acceptance Criteria
+       - [ ] <Verifiable outcome>
+       EOF
+       ```
+     - If a PR is already open for this work, attach its link via `"$SKILL_DIR/scripts/linear.sh" comment "<NEW_ID>" "Pull request: ${PR_URL}"`.
+
+5. **Report concise summary**:
+   ```text
+   Linear Worker Tracked
+   ━━━━━━━━━━━━━━━━━━━━━
+   Board:    <Project Name> (configured | matched | created)
+   Action:   Created <ID> — <Title>  (or: Updated <ID> — <Title>)
+   Status:   <State Name>
+   URL:      <ISSUE_URL>
+   ```
 
 ## Cross-Model PR Review Flow (`pr-review <#PR|ID>`)
 

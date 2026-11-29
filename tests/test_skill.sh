@@ -137,7 +137,7 @@ assert_eq "MIT" "$fm_license" "frontmatter license is MIT"
 
 # Required workflow modes documented in SKILL.md
 skill_body="$(cat "${SKILL_DIR}/SKILL.md")"
-for keyword in "Interactive pick" "Auto-pick" "Specific ticket" "Parallel batch" "Bugfix / hotfix" "Cross-Model PR Review" "PR review follow-up" "Plan-only / dry-run" "Filtered queue"; do
+for keyword in "Interactive pick" "Auto-pick" "Specific ticket" "Parallel batch" "Bugfix / hotfix" "Cross-Model PR Review" "PR review follow-up" "Plan-only / dry-run" "Track conversation" "Filtered queue"; do
   assert_contains "$skill_body" "$keyword" "SKILL.md documents mode: ${keyword}"
 done
 
@@ -280,6 +280,10 @@ JSON
 {"data":{"issueCreate":{"success":true,"issue":{"id":"88888888-8888-8888-8888-888888888888","identifier":"ENG-44","title":"Follow-up rotation","url":"https://linear.app/acme/issue/ENG-44","state":{"name":"Todo"}}}}}
 JSON
     ;;
+  *"projectCreate("*)
+    proj_name="$(printf '%s' "$payload" | jq -r '.variables.input.name // "New Board"')"
+    jq -n --arg name "$proj_name" '{data:{projectCreate:{success:true,project:{id:"99999999-9999-9999-9999-999999999999",name:$name,slugId:"new-board",url:"https://linear.app/acme/project/new-board",state:"planned"}}}}'
+    ;;
   *)
     printf '{"errors":[{"message":"Unhandled mock query"}]}'
     ;;
@@ -354,6 +358,55 @@ else
   pass "linear.sh exits non-zero on GraphQL errors"
 fi
 
+# Test create-issue --description-file, update-issue, search, create-project, and ensure-board
+desc_out="$(printf 'Line 1\n"Quoted" & $special' | MOCK_LOG_FILE="$MOCK_LOG" LINEAR_CURL_CMD="$MOCK_CURL" LINEAR_ENV_FILE="$ENV_TEST_FILE" LINEAR_CONFIG_FILE="$CFG_TEST_FILE" "$LINEAR_SH" create-issue --title "Tracked from chat" --team ENG --description-file -)"
+assert_eq "true" "$(printf '%s' "$desc_out" | jq -r '.success')" "linear.sh create-issue supports --description-file -"
+last_desc="$(tail -n 1 "$MOCK_LOG" | jq -r '.variables.input.description')"
+assert_contains "$last_desc" '"Quoted" & $special' "create-issue --description-file preserves special chars"
+
+upd_out="$(MOCK_LOG_FILE="$MOCK_LOG" LINEAR_CURL_CMD="$MOCK_CURL" LINEAR_ENV_FILE="$ENV_TEST_FILE" LINEAR_CONFIG_FILE="$CFG_TEST_FILE" "$LINEAR_SH" update-issue ENG-42 --title "Updated title" --priority 2 --state inReview)"
+assert_eq "true" "$(printf '%s' "$upd_out" | jq -r '.success')" "linear.sh update-issue updates existing ticket"
+last_upd_title="$(tail -n 1 "$MOCK_LOG" | jq -r '.variables.input.title')"
+assert_eq "Updated title" "$last_upd_title" "update-issue sends updated title in GraphQL variables"
+
+search_json="$(MOCK_LOG_FILE="$MOCK_LOG" LINEAR_CURL_CMD="$MOCK_CURL" LINEAR_ENV_FILE="$ENV_TEST_FILE" LINEAR_CONFIG_FILE="$CFG_TEST_FILE" "$LINEAR_SH" search "webhook" --team ENG --format json)"
+assert_eq "3" "$(printf '%s' "$search_json" | jq 'length')" "linear.sh search returns matching issues JSON"
+last_search_q="$(tail -n 1 "$MOCK_LOG" | jq -r '.variables.filter.or[0].title.containsIgnoreCase')"
+assert_eq "webhook" "$last_search_q" "linear.sh search passes case-insensitive query filter"
+
+search_tbl="$(MOCK_LOG_FILE="$MOCK_LOG" LINEAR_CURL_CMD="$MOCK_CURL" LINEAR_ENV_FILE="$ENV_TEST_FILE" LINEAR_CONFIG_FILE="$CFG_TEST_FILE" "$LINEAR_SH" search "webhook" --team ENG --format table)"
+assert_contains "$search_tbl" "ENG-42" "linear.sh search table formats matching issues"
+
+# Test create-project --save updates .linear-worker.json
+BOARD_CFG="${MOCK_DIR}/board.json"
+cp_out="$(MOCK_LOG_FILE="$MOCK_LOG" LINEAR_CURL_CMD="$MOCK_CURL" LINEAR_ENV_FILE="$ENV_TEST_FILE" LINEAR_CONFIG_FILE="$BOARD_CFG" "$LINEAR_SH" create-project --name "Payments API" --team ENG --description "Tracked board" --save)"
+assert_eq "true" "$(printf '%s' "$cp_out" | jq -r '.success')" "linear.sh create-project creates Linear project board"
+assert_eq "Payments API" "$(jq -r '.project.name' "$BOARD_CFG")" "linear.sh create-project --save persists board to config"
+
+# Test ensure-board: reuses already-configured board
+eb_cfg="$(MOCK_LOG_FILE="$MOCK_LOG" LINEAR_CURL_CMD="$MOCK_CURL" LINEAR_ENV_FILE="$ENV_TEST_FILE" LINEAR_CONFIG_FILE="$BOARD_CFG" "$LINEAR_SH" ensure-board)"
+assert_eq "configured" "$(printf '%s' "$eb_cfg" | jq -r '.status')" "ensure-board reuses configured project board"
+assert_eq "false" "$(printf '%s' "$eb_cfg" | jq -r '.created')" "ensure-board does not recreate configured board"
+
+# Test ensure-board: matches existing project by name and saves to config
+BOARD_MATCH_CFG="${MOCK_DIR}/board_match.json"
+eb_match="$(MOCK_LOG_FILE="$MOCK_LOG" LINEAR_CURL_CMD="$MOCK_CURL" LINEAR_ENV_FILE="$ENV_TEST_FILE" LINEAR_CONFIG_FILE="$BOARD_MATCH_CFG" "$LINEAR_SH" ensure-board --name "Web App" --team ENG)"
+assert_eq "matched" "$(printf '%s' "$eb_match" | jq -r '.status')" "ensure-board matches existing team project by name"
+assert_eq "web-app" "$(jq -r '.project.slugId' "$BOARD_MATCH_CFG")" "ensure-board saves matched board to config"
+
+# Test ensure-board --no-create reports missing without creating
+BOARD_MISS_CFG="${MOCK_DIR}/board_miss.json"
+eb_miss="$(MOCK_LOG_FILE="$MOCK_LOG" LINEAR_CURL_CMD="$MOCK_CURL" LINEAR_ENV_FILE="$ENV_TEST_FILE" LINEAR_CONFIG_FILE="$BOARD_MISS_CFG" "$LINEAR_SH" ensure-board --name "Brand New Board" --team ENG --no-create)"
+assert_eq "missing" "$(printf '%s' "$eb_miss" | jq -r '.status')" "ensure-board --no-create reports missing board"
+assert_not_exists "$BOARD_MISS_CFG" "ensure-board --no-create does not write config"
+
+# Test ensure-board creates new board when none matches and persists it
+BOARD_NEW_CFG="${MOCK_DIR}/board_new.json"
+eb_new="$(MOCK_LOG_FILE="$MOCK_LOG" LINEAR_CURL_CMD="$MOCK_CURL" LINEAR_ENV_FILE="$ENV_TEST_FILE" LINEAR_CONFIG_FILE="$BOARD_NEW_CFG" "$LINEAR_SH" ensure-board --name "Brand New Board" --team ENG)"
+assert_eq "created" "$(printf '%s' "$eb_new" | jq -r '.status')" "ensure-board creates new Linear board when missing"
+assert_eq "true" "$(printf '%s' "$eb_new" | jq -r '.created')" "ensure-board sets created=true on new board"
+assert_eq "Brand New Board" "$(jq -r '.project.name' "$BOARD_NEW_CFG")" "ensure-board saves newly created board to config"
+
 # ===========================================================================
 # 4. setup.sh Dry-Run, Validation & Config Generation
 # ===========================================================================
@@ -371,6 +424,7 @@ assert_contains "$setup_help" "--reviewer-model" "setup.sh --help documents --re
 assert_contains "$setup_help" "--auto-fix" "setup.sh --help documents --auto-fix"
 assert_contains "$setup_help" "--max-review-rounds" "setup.sh --help documents --max-review-rounds"
 assert_contains "$setup_help" "--install-agents" "setup.sh --help documents --install-agents"
+assert_contains "$setup_help" "--create-project" "setup.sh --help documents --create-project"
 
 # Non-interactive without API key must fail cleanly
 if LINEAR_API_KEY="" "$SETUP_SH" --non-interactive --env-file "${SETUP_TMP}/missing.env" --config "${SETUP_TMP}/cfg.json" >/dev/null 2>&1; then
@@ -468,6 +522,28 @@ MOCK_LOG_FILE="$MOCK_LOG" LINEAR_CURL_CMD="$MOCK_CURL" LINEAR_WORKER_DETECTED_AG
   --non-interactive >/dev/null
 
 assert_eq "claude,codex,antigravity" "$(jq -r '.agents.connected | join(",")' "${SETUP_TMP}/fallback.json")" "setup.sh falls back to claude,codex,antigravity when none detected"
+
+# setup.sh --create-project creates a new board during onboarding (dry-run and real)
+create_dry="$(MOCK_LOG_FILE="$MOCK_LOG" LINEAR_CURL_CMD="$MOCK_CURL" LINEAR_WORKER_DETECTED_AGENTS="claude,codex" "$SETUP_SH" \
+  --api-key "lin_api_mock_key_12345" \
+  --team ENG \
+  --create-project "Fresh Repo Board" \
+  --config "${SETUP_TMP}/created_dry.json" \
+  --env-file "${SETUP_TMP}/created_dry.env" \
+  --dry-run \
+  --non-interactive)"
+assert_contains "$create_dry" '"name": "Fresh Repo Board"' "setup.sh --create-project --dry-run previews new board"
+assert_not_exists "${SETUP_TMP}/created_dry.json" "setup.sh --create-project --dry-run writes no files"
+
+MOCK_LOG_FILE="$MOCK_LOG" LINEAR_CURL_CMD="$MOCK_CURL" LINEAR_WORKER_DETECTED_AGENTS="claude,codex" "$SETUP_SH" \
+  --api-key "lin_api_mock_key_12345" \
+  --team ENG \
+  --create-project "Fresh Repo Board" \
+  --config "${SETUP_TMP}/created.json" \
+  --env-file "${SETUP_TMP}/created.env" \
+  --non-interactive >/dev/null
+assert_eq "Fresh Repo Board" "$(jq -r '.project.name' "${SETUP_TMP}/created.json")" "setup.sh --create-project creates and saves new board"
+assert_eq "99999999-9999-9999-9999-999999999999" "$(jq -r '.project.id' "${SETUP_TMP}/created.json")" "setup.sh --create-project persists returned board ID"
 
 # Explicit --reviewer none --no-auto-fix
 MOCK_LOG_FILE="$MOCK_LOG" LINEAR_CURL_CMD="$MOCK_CURL" "$SETUP_SH" \
