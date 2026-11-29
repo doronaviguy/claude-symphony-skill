@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
-# setup.sh — Interactive & CLI setup helper for linear-worker.
+# setup.sh — Interactive & CLI multi-agent setup helper for linear-worker.
 # Validates LINEAR_API_KEY, discovers Linear team/project/workflow states,
-# and writes .linear-worker.json + .env so you never have to hand-edit UUIDs.
+# detects installed coding agent CLIs, configures builder + second-model
+# PR reviewer pairings, and writes .linear-worker.json + .env.
+# Compatible with Bash 3.2+ (macOS default) and Linux.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LINEAR_SH="${SCRIPT_DIR}/linear.sh"
+
+ALL_AGENTS=(claude codex antigravity opencode pi)
 
 die() {
   printf 'error: %s\n' "$*" >&2
@@ -19,6 +23,10 @@ info() {
 
 require_cmd() {
   command -v "$1" >/dev/null 2>&1 || die "required command not found: $1"
+}
+
+to_lower() {
+  printf '%s' "$1" | tr '[:upper:]' '[:lower:]'
 }
 
 find_repo_root() {
@@ -48,6 +56,159 @@ detect_base_branch() {
     fi
   fi
   printf '%s' "${branch:-main}"
+}
+
+normalize_agent() {
+  local raw
+  raw="$(to_lower "$1" | tr -d '[:space:]')"
+  case "$raw" in
+    claude|claude-code|claudecode) printf 'claude' ;;
+    codex|openai-codex)            printf 'codex' ;;
+    antigravity|agy)               printf 'antigravity' ;;
+    opencode)                      printf 'opencode' ;;
+    pi)                            printf 'pi' ;;
+    *) return 1 ;;
+  esac
+}
+
+agent_cli_name() {
+  case "$1" in
+    claude)      printf 'claude' ;;
+    codex)       printf 'codex' ;;
+    antigravity) printf 'agy' ;;
+    opencode)    printf 'opencode' ;;
+    pi)          printf 'pi' ;;
+    *)           printf '%s' "$1" ;;
+  esac
+}
+
+agent_display_name() {
+  case "$1" in
+    claude)      printf 'Claude Code' ;;
+    codex)       printf 'OpenAI Codex' ;;
+    antigravity) printf 'Google Antigravity' ;;
+    opencode)    printf 'OpenCode' ;;
+    pi)          printf 'Pi' ;;
+    *)           printf '%s' "$1" ;;
+  esac
+}
+
+list_contains() {
+  local needle="$1"
+  shift
+  local item
+  for item in "$@"; do
+    if [ "$item" = "$needle" ]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+join_by_comma() {
+  local out=""
+  local item
+  for item in "$@"; do
+    if [ -z "$out" ]; then
+      out="$item"
+    else
+      out="${out},${item}"
+    fi
+  done
+  printf '%s' "$out"
+}
+
+# Detect installed agent CLIs in canonical order.
+# Honors LINEAR_WORKER_DETECTED_AGENTS (even if set to empty string) for deterministic testing.
+detect_installed_agents() {
+  local found=()
+  if [ "${LINEAR_WORKER_DETECTED_AGENTS+set}" = "set" ]; then
+    local raw_list="${LINEAR_WORKER_DETECTED_AGENTS}"
+    if [ -n "$raw_list" ]; then
+      local cleaned old_ifs="$IFS" token norm
+      cleaned="$(printf '%s' "$raw_list" | tr ' ' ',')"
+      IFS=','
+      for token in $cleaned; do
+        [ -n "$token" ] || continue
+        if norm="$(normalize_agent "$token")"; then
+          if [ "${#found[@]}" -eq 0 ] || ! list_contains "$norm" "${found[@]}"; then
+            found+=("$norm")
+          fi
+        fi
+      done
+      IFS="$old_ifs"
+    fi
+  else
+    local agent cli
+    for agent in "${ALL_AGENTS[@]}"; do
+      cli="$(agent_cli_name "$agent")"
+      if command -v "$cli" >/dev/null 2>&1; then
+        found+=("$agent")
+      fi
+    done
+  fi
+
+  if [ "${#found[@]}" -gt 0 ]; then
+    join_by_comma "${found[@]}"
+  fi
+}
+
+# Parse comma-separated agent names, numbers (1..5), or "all". Prints normalized CSV.
+parse_agent_selection() {
+  local spec="$1"
+  local allow_numbers="${2:-0}"
+  local out=()
+  local cleaned old_ifs="$IFS" token norm
+  cleaned="$(printf '%s' "$spec" | tr ' ' ',')"
+  IFS=','
+  for token in $cleaned; do
+    token="$(to_lower "$token" | tr -d '[:space:]')"
+    [ -n "$token" ] || continue
+    if [ "$token" = "all" ]; then
+      IFS="$old_ifs"
+      join_by_comma "${ALL_AGENTS[@]}"
+      return 0
+    fi
+    if [ "$allow_numbers" -eq 1 ]; then
+      case "$token" in
+        1) token="claude" ;;
+        2) token="codex" ;;
+        3) token="antigravity" ;;
+        4) token="opencode" ;;
+        5) token="pi" ;;
+      esac
+    fi
+    norm="$(normalize_agent "$token")" || {
+      IFS="$old_ifs"
+      die "unsupported agent '${token}'. Choose from: claude, codex, antigravity, opencode, pi, all"
+    }
+    if [ "${#out[@]}" -eq 0 ] || ! list_contains "$norm" "${out[@]}"; then
+      out+=("$norm")
+    fi
+  done
+  IFS="$old_ifs"
+
+  [ "${#out[@]}" -gt 0 ] || die "no valid agents specified in '${spec}'"
+  join_by_comma "${out[@]}"
+}
+
+find_install_sh() {
+  local repo_root="$1"
+  if [ -n "${LINEAR_WORKER_INSTALL_SH:-}" ] && [ -f "${LINEAR_WORKER_INSTALL_SH}" ]; then
+    printf '%s' "${LINEAR_WORKER_INSTALL_SH}"
+    return 0
+  fi
+  local candidate
+  for candidate in \
+    "${SCRIPT_DIR}/../../../install.sh" \
+    "${repo_root}/install.sh" \
+    "${PWD}/install.sh"; do
+    if [ -f "$candidate" ]; then
+      printf '%s' "$candidate"
+      return 0
+    fi
+  done
+  return 1
 }
 
 read_dotenv_key() {
@@ -115,21 +276,35 @@ usage() {
   cat <<'EOF'
 Usage: setup.sh [options]
 
-Validate your Linear API key, select a team and optional project, resolve
-workflow state IDs automatically, and write .linear-worker.json + .env.
+Validate your Linear API key, select a team and optional project, detect and
+connect one or more coding agent CLIs (builder + second-model PR reviewer),
+resolve workflow state IDs automatically, and write .linear-worker.json + .env.
 
 Options:
-  --api-key <key>        Linear API key (starts with lin_api_). If omitted,
-                         reads LINEAR_API_KEY from env, .env, or prompts.
-  --team <key|id>        Linear team key (e.g. ENG) or UUID
-  --project <name|id|none>
-                         Linear project name, slugId, UUID, or "none" for team-wide
-  --base-branch <branch> Default git base branch (auto-detected if omitted)
-  --config <path>        Path to write JSON config (default: <repo>/.linear-worker.json)
-  --env-file <path>      Path to .env file (default: <repo>/.env)
-  --dry-run              Validate and print generated config without writing files
-  --non-interactive      Do not prompt; fail if required selections are ambiguous
-  -h, --help             Show this help message
+  --api-key <key>            Linear API key (starts with lin_api_). If omitted,
+                             reads LINEAR_API_KEY from env, .env, or prompts.
+  --team <key|id>            Linear team key (e.g. ENG) or UUID
+  --project <name|id|none>   Linear project name, slugId, UUID, or "none" for team-wide
+  --base-branch <branch>     Default git base branch (auto-detected if omitted)
+  --agents <csv|all>         AI agents to connect (claude,codex,antigravity,opencode,pi, or all)
+                             Defaults to detected CLIs on PATH (or claude,codex,antigravity)
+  --builder <agent>          Primary builder agent (default: first connected agent)
+  --reviewer <agent|none>    Second-model PR reviewer agent, or "none" to disable review
+                             (default: distinct second connected agent when 2+ agents connected)
+  --reviewer-model <model>   Optional model override for the reviewer CLI
+  --auto-fix                 Enable builder auto-fix loop on REQUEST_CHANGES (default when review enabled)
+  --no-auto-fix              Disable builder auto-fix loop
+  --max-review-rounds <N>    Max review/fix rounds before stopping (default: 2)
+  --install-agents           Install skill files for connected agents via install.sh
+  --config <path>            Path to write JSON config (default: <repo>/.linear-worker.json)
+  --env-file <path>          Path to .env file (default: <repo>/.env)
+  --dry-run                  Validate and print generated config without writing files
+  --non-interactive          Do not prompt; fail if required selections are ambiguous
+  -h, --help                 Show this help message
+
+Environment:
+  LINEAR_API_KEY                  Linear personal API key
+  LINEAR_WORKER_DETECTED_AGENTS   Override detected agent CLIs (CSV, e.g. claude,codex)
 EOF
 }
 
@@ -148,6 +323,18 @@ main() {
   local project_selector=""
   local project_explicit=0
   local base_branch=""
+  local agents_arg=""
+  local agents_explicit=0
+  local builder_arg=""
+  local builder_explicit=0
+  local reviewer_arg=""
+  local reviewer_explicit=0
+  local reviewer_model=""
+  local reviewer_model_explicit=0
+  local auto_fix_arg=""
+  local max_review_rounds="2"
+  local max_rounds_explicit=0
+  local install_agents=0
   local config_file="${repo_root}/.linear-worker.json"
   local env_file="${repo_root}/.env"
   local dry_run=0
@@ -155,19 +342,31 @@ main() {
 
   while [ $# -gt 0 ]; do
     case "$1" in
-      --api-key) shift; api_key="${1:-}" ;;
-      --team) shift; team_selector="${1:-}" ;;
-      --project) shift; project_selector="${1:-}"; project_explicit=1 ;;
-      --base-branch) shift; base_branch="${1:-}" ;;
-      --config) shift; config_file="${1:-}" ;;
-      --env-file) shift; env_file="${1:-}" ;;
+      --api-key) shift; [ $# -gt 0 ] || die "--api-key requires a value"; api_key="$1" ;;
+      --team) shift; [ $# -gt 0 ] || die "--team requires a value"; team_selector="$1" ;;
+      --project) shift; [ $# -gt 0 ] || die "--project requires a value"; project_selector="$1"; project_explicit=1 ;;
+      --base-branch) shift; [ $# -gt 0 ] || die "--base-branch requires a value"; base_branch="$1" ;;
+      --agents) shift; [ $# -gt 0 ] || die "--agents requires a value"; agents_arg="$1"; agents_explicit=1 ;;
+      --builder) shift; [ $# -gt 0 ] || die "--builder requires a value"; builder_arg="$1"; builder_explicit=1 ;;
+      --reviewer) shift; [ $# -gt 0 ] || die "--reviewer requires a value"; reviewer_arg="$1"; reviewer_explicit=1 ;;
+      --reviewer-model) shift; [ $# -gt 0 ] || die "--reviewer-model requires a value"; reviewer_model="$1"; reviewer_model_explicit=1 ;;
+      --auto-fix) auto_fix_arg="true" ;;
+      --no-auto-fix) auto_fix_arg="false" ;;
+      --max-review-rounds) shift; [ $# -gt 0 ] || die "--max-review-rounds requires a positive integer"; max_review_rounds="$1"; max_rounds_explicit=1 ;;
+      --install-agents) install_agents=1 ;;
+      --config) shift; [ $# -gt 0 ] || die "--config requires a path"; config_file="$1" ;;
+      --env-file) shift; [ $# -gt 0 ] || die "--env-file requires a path"; env_file="$1" ;;
       --dry-run) dry_run=1 ;;
       --non-interactive) non_interactive=1 ;;
       -h|--help) usage; exit 0 ;;
       *) die "unknown option: $1 (run setup.sh --help)" ;;
     esac
-    shift || true
+    shift
   done
+
+  if ! printf '%s' "$max_review_rounds" | grep -Eq '^[1-9][0-9]*$'; then
+    die "--max-review-rounds must be a positive integer (got: '${max_review_rounds}')"
+  fi
 
   if [ -z "$base_branch" ]; then
     base_branch="$(detect_base_branch)"
@@ -246,7 +445,7 @@ main() {
 
   if [ "$project_explicit" -eq 1 ]; then
     local lower_proj
-    lower_proj="$(printf '%s' "$project_selector" | tr '[:upper:]' '[:lower:]')"
+    lower_proj="$(to_lower "$project_selector")"
     if [ "$lower_proj" = "none" ] || [ -z "$project_selector" ]; then
       selected_project_json="null"
     else
@@ -290,7 +489,180 @@ main() {
     }
   ')"
 
-  # 6. Assemble .linear-worker.json
+  # 6. Detect and connect coding agent CLIs (multi-agent onboarding)
+  local detected_csv default_agents_csv
+  detected_csv="$(detect_installed_agents)"
+  if [ -n "$detected_csv" ]; then
+    default_agents_csv="$detected_csv"
+  else
+    default_agents_csv="claude,codex,antigravity"
+  fi
+
+  local connected_csv=""
+  if [ "$agents_explicit" -eq 1 ]; then
+    connected_csv="$(parse_agent_selection "$agents_arg" 0)"
+  elif [ "$non_interactive" -eq 0 ] && [ -t 0 ]; then
+    info ""
+    info "Detected coding agent CLIs:"
+    local idx=1 a cli status_label
+    for a in "${ALL_AGENTS[@]}"; do
+      cli="$(agent_cli_name "$a")"
+      if printf ',%s,' "$detected_csv" | grep -qF ",${a},"; then
+        status_label="[installed]"
+      else
+        status_label="[not found]"
+      fi
+      printf '  %d) %-12s (%-8s) %s\n' "$idx" "$a" "$cli" "$status_label"
+      idx=$((idx + 1))
+    done
+    printf 'Connect AI agents (comma-separated names/numbers or "all") [default: %s]: ' "$default_agents_csv"
+    local agents_input
+    IFS= read -r agents_input || true
+    agents_input="${agents_input:-$default_agents_csv}"
+    connected_csv="$(parse_agent_selection "$agents_input" 1)"
+  else
+    connected_csv="$default_agents_csv"
+  fi
+
+  # Split connected_csv into array (Bash 3.2 safe)
+  local connected_agents=()
+  local old_ifs="$IFS" item
+  IFS=','
+  for item in $connected_csv; do
+    [ -n "$item" ] && connected_agents+=("$item")
+  done
+  IFS="$old_ifs"
+
+  # 7. Select primary builder agent
+  local builder=""
+  if [ "$builder_explicit" -eq 1 ]; then
+    builder="$(normalize_agent "$builder_arg")" || die "unsupported --builder '${builder_arg}'. Choose from: claude, codex, antigravity, opencode, pi"
+  elif [ "$non_interactive" -eq 0 ] && [ -t 0 ] && [ "${#connected_agents[@]}" -gt 1 ]; then
+    local default_builder="${connected_agents[0]}"
+    printf 'Primary builder agent (%s) [default: %s]: ' "$connected_csv" "$default_builder"
+    local builder_input
+    IFS= read -r builder_input || true
+    builder_input="${builder_input:-$default_builder}"
+    builder="$(normalize_agent "$builder_input")" || die "unsupported builder agent '${builder_input}'"
+  else
+    builder="${connected_agents[0]}"
+  fi
+
+  if ! list_contains "$builder" "${connected_agents[@]}"; then
+    connected_agents+=("$builder")
+    connected_csv="$(join_by_comma "${connected_agents[@]}")"
+  fi
+
+  # 8. Select second-model PR reviewer agent
+  local default_reviewer=""
+  local cand
+  for cand in "${connected_agents[@]}"; do
+    if [ "$cand" != "$builder" ]; then
+      default_reviewer="$cand"
+      break
+    fi
+  done
+
+  local reviewer=""
+  local review_enabled="false"
+  if [ "$reviewer_explicit" -eq 1 ]; then
+    local lower_rev
+    lower_rev="$(to_lower "$reviewer_arg" | tr -d '[:space:]')"
+    if [ -z "$lower_rev" ] || [ "$lower_rev" = "none" ] || [ "$lower_rev" = "off" ] || [ "$lower_rev" = "disabled" ]; then
+      reviewer=""
+      review_enabled="false"
+    else
+      reviewer="$(normalize_agent "$lower_rev")" || die "unsupported --reviewer '${reviewer_arg}'. Choose from: claude, codex, antigravity, opencode, pi, none"
+      review_enabled="true"
+    fi
+  elif [ "$non_interactive" -eq 0 ] && [ -t 0 ]; then
+    local rev_prompt_default="${default_reviewer:-none}"
+    printf 'Second-model PR reviewer agent (or "none") [default: %s]: ' "$rev_prompt_default"
+    local rev_input
+    IFS= read -r rev_input || true
+    rev_input="${rev_input:-$rev_prompt_default}"
+    local lower_rev
+    lower_rev="$(to_lower "$rev_input" | tr -d '[:space:]')"
+    if [ -z "$lower_rev" ] || [ "$lower_rev" = "none" ] || [ "$lower_rev" = "off" ] || [ "$lower_rev" = "disabled" ]; then
+      reviewer=""
+      review_enabled="false"
+    else
+      reviewer="$(normalize_agent "$lower_rev")" || die "unsupported reviewer agent '${rev_input}'"
+      review_enabled="true"
+    fi
+  else
+    if [ -n "$default_reviewer" ]; then
+      reviewer="$default_reviewer"
+      review_enabled="true"
+    else
+      reviewer=""
+      review_enabled="false"
+    fi
+  fi
+
+  if [ -n "$reviewer" ] && ! list_contains "$reviewer" "${connected_agents[@]}"; then
+    connected_agents+=("$reviewer")
+    connected_csv="$(join_by_comma "${connected_agents[@]}")"
+  fi
+
+  # Interactive follow-up for reviewer model & auto-fix loop
+  if [ "$review_enabled" = "true" ] && [ "$non_interactive" -eq 0 ] && [ -t 0 ]; then
+    if [ "$reviewer_model_explicit" -eq 0 ]; then
+      printf 'Optional reviewer model override for %s [default: CLI default]: ' "$reviewer"
+      local model_input
+      IFS= read -r model_input || true
+      reviewer_model="$model_input"
+    fi
+    if [ -z "$auto_fix_arg" ]; then
+      printf 'Enable builder auto-fix loop when %s requests changes? [Y/n]: ' "$reviewer"
+      local af_input
+      IFS= read -r af_input || true
+      case "$(to_lower "$af_input")" in
+        n|no|false|0) auto_fix_arg="false" ;;
+        *) auto_fix_arg="true" ;;
+      esac
+    fi
+    if [ "$max_rounds_explicit" -eq 0 ] && [ "$auto_fix_arg" = "true" ]; then
+      printf 'Max review/fix rounds [default: %s]: ' "$max_review_rounds"
+      local rounds_input
+      IFS= read -r rounds_input || true
+      if [ -n "$rounds_input" ]; then
+        if ! printf '%s' "$rounds_input" | grep -Eq '^[1-9][0-9]*$'; then
+          die "max review rounds must be a positive integer (got: '${rounds_input}')"
+        fi
+        max_review_rounds="$rounds_input"
+      fi
+    fi
+  fi
+
+  local auto_fix="false"
+  if [ -n "$auto_fix_arg" ]; then
+    auto_fix="$auto_fix_arg"
+  elif [ "$review_enabled" = "true" ]; then
+    auto_fix="true"
+  fi
+
+  # Interactive prompt for installing skill files across connected agents
+  if [ "$install_agents" -eq 0 ] && [ "$non_interactive" -eq 0 ] && [ -t 0 ]; then
+    printf 'Install linear-worker skill files into this repo for (%s)? [y/N]: ' "$connected_csv"
+    local inst_input
+    IFS= read -r inst_input || true
+    case "$(to_lower "$inst_input")" in
+      y|yes) install_agents=1 ;;
+    esac
+  fi
+
+  info "Agents connected: ${connected_csv} (builder: ${builder}, reviewer: ${reviewer:-none})"
+
+  # 9. Assemble .linear-worker.json
+  local connected_json
+  connected_json="$(printf '%s' "$connected_csv" | jq -R 'split(",")')"
+
+  local reviewer_agent_json="null"
+  if [ -n "$reviewer" ]; then
+    reviewer_agent_json="$(jq -n --arg r "$reviewer" '$r')"
+  fi
+
   local config_json
   config_json="$(jq -n \
     --arg workspaceSlug "$org_slug" \
@@ -298,14 +670,39 @@ main() {
     --argjson team "$selected_team_json" \
     --argjson project "$selected_project_json" \
     --argjson states "$mapped_states" \
+    --argjson connected "$connected_json" \
+    --arg builder "$builder" \
+    --argjson agentsReviewer "$reviewer_agent_json" \
+    --argjson reviewEnabled "$review_enabled" \
+    --arg reviewAgent "$reviewer" \
+    --arg reviewModel "$reviewer_model" \
+    --argjson autoFix "$auto_fix" \
+    --argjson maxRounds "$max_review_rounds" \
     '{
       workspaceSlug: $workspaceSlug,
       defaultBaseBranch: $defaultBaseBranch,
       team: {id: $team.id, key: $team.key, name: $team.name},
       project: (if $project == null then null else {id: $project.id, slugId: $project.slugId, name: $project.name} end),
-      states: $states
+      states: $states,
+      agents: {
+        connected: $connected,
+        builder: $builder,
+        reviewer: $agentsReviewer
+      },
+      review: {
+        enabled: $reviewEnabled,
+        agent: $reviewAgent,
+        model: $reviewModel,
+        autoFix: $autoFix,
+        maxRounds: $maxRounds,
+        postToGithub: true,
+        postToLinear: true
+      }
     }'
   )"
+
+  local install_sh_path=""
+  install_sh_path="$(find_install_sh "$repo_root" || true)"
 
   if [ "$dry_run" -eq 1 ]; then
     info ""
@@ -313,6 +710,14 @@ main() {
     printf '%s\n' "$config_json"
     info ""
     info "[dry-run] Would update LINEAR_API_KEY in ${env_file} (redacted)"
+    if [ "$install_agents" -eq 1 ]; then
+      if [ -n "$install_sh_path" ]; then
+        info ""
+        bash "$install_sh_path" --agent "$connected_csv" --scope project --target "$PWD" --dry-run
+      else
+        info "[dry-run] Would run: ./install.sh --agent ${connected_csv} --scope project --target \"${PWD}\""
+      fi
+    fi
     exit 0
   fi
 
@@ -320,10 +725,30 @@ main() {
   printf '%s\n' "$config_json" > "$config_file"
   upsert_dotenv_var "$env_file" "LINEAR_API_KEY" "$api_key"
 
+  if [ "$install_agents" -eq 1 ]; then
+    info ""
+    if [ -n "$install_sh_path" ]; then
+      bash "$install_sh_path" --agent "$connected_csv" --scope project --target "$PWD"
+    else
+      info "install.sh not found locally. Install for connected agents with:"
+      info "  ./install.sh --agent ${connected_csv} --scope project --target \"${PWD}\""
+    fi
+  fi
+
   info ""
   info "Setup complete!"
-  info "  Config written: ${config_file}"
-  info "  API key saved:  ${env_file}"
+  info "  Config written:  ${config_file}"
+  info "  API key saved:   ${env_file}"
+  info "  Agents:          ${connected_csv}"
+  info "  Builder:         ${builder}"
+  if [ "$review_enabled" = "true" ]; then
+    info "  PR Reviewer:     ${reviewer}${reviewer_model:+ (model: ${reviewer_model})} (autoFix: ${auto_fix}, maxRounds: ${max_review_rounds})"
+  else
+    info "  PR Reviewer:     disabled"
+  fi
+  if [ "$install_agents" -eq 0 ]; then
+    info "  Install agents:  ./install.sh --agent ${connected_csv} --scope project --target \"${PWD}\""
+  fi
   if [ -f "${repo_root}/.gitignore" ]; then
     if ! grep -qxF ".env" "${repo_root}/.gitignore" 2>/dev/null || ! grep -qxF ".linear-worker.json" "${repo_root}/.gitignore" 2>/dev/null; then
       info "  Note: make sure .env and .linear-worker.json are listed in .gitignore."

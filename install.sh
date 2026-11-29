@@ -295,7 +295,7 @@ main() {
 
   if [ "$uninstall" -eq 0 ] && [ "$dry_run" -eq 0 ]; then
     info ""
-    info "Done! Next step: configure Linear credentials in your project:"
+    info "Done! Next step: configure Linear and connect your builder + reviewer AIs:"
     info "  ${seen_paths[0]}/scripts/setup.sh"
   fi
 }

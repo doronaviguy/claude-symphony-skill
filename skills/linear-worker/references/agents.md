@@ -1,6 +1,6 @@
 # Supported Coding Agents — `linear-worker` Reference
 
-`linear-worker` follows the [Agent Skills open standard](https://agentskills.io) so one canonical skill definition (`skills/linear-worker/SKILL.md`) works consistently across five coding agents.
+`linear-worker` follows the [Agent Skills open standard](https://agentskills.io) so one canonical skill definition (`skills/linear-worker/SKILL.md`) works consistently across five coding agents — and lets you pair any two installed agents as **Builder + Second-Model PR Reviewer**.
 
 ## Summary Matrix
 
@@ -14,12 +14,55 @@
 
 ---
 
+## Second-Model PR Review Commands (`scripts/review.sh`)
+
+When `scripts/review.sh` invokes a second agent to review a PR, it always uses a non-interactive, read-only CLI invocation so the reviewer can inspect the diff, Linear acceptance criteria, and repo guidelines without modifying files:
+
+| Agent | CLI Binary | Non-Interactive Read-Only Review Command |
+|---|---|---|
+| **Claude Code** | `claude` | `claude -p --permission-mode plan [--model <model>]` *(reads prompt from stdin)* |
+| **OpenAI Codex CLI** | `codex` | `codex exec -s read-only [-m <model>] -o <out_file> -` *(reads prompt from stdin via `-`, writes final response to `<out_file>`)* |
+| **Google Antigravity** | `agy` | `agy -p --mode plan [--model <model>] --output-format text "<prompt>"` |
+| **OpenCode** | `opencode` | `opencode run [-m <provider/model>] "<prompt>"` |
+| **Pi** (`pi.dev`) | `pi` | `pi -p --no-session --no-tools [--model <pattern>] "<prompt>"` |
+
+You can also override the reviewer transport entirely with `LINEAR_WORKER_REVIEW_CMD` (any executable or shell command that reads the review prompt on stdin and writes JSON to stdout).
+
+### Multi-Agent Pairing Examples
+
+Connect multiple AIs once during onboarding with `scripts/setup.sh`:
+
+```bash
+# Connect Claude Code + Codex + Antigravity; Claude builds, Codex reviews
+./skills/linear-worker/scripts/setup.sh \
+  --agents claude,codex,antigravity \
+  --builder claude \
+  --reviewer codex \
+  --auto-fix \
+  --max-review-rounds 2 \
+  --install-agents
+```
+
+Common pairings:
+
+| Builder | Second-Model Reviewer | Example Command |
+|---|---|---|
+| **Claude Code** | **OpenAI Codex** | `review.sh 87 --issue ENG-42 --builder claude --reviewer codex --post-github --post-linear` |
+| **Google Antigravity** | **Claude Code** | `review.sh 87 --issue ENG-42 --builder antigravity --reviewer claude --post-github` |
+| **OpenAI Codex** | **Google Antigravity** | `review.sh 87 --issue ENG-42 --builder codex --reviewer antigravity --post-github` |
+| **OpenCode** | **Pi** (or **Codex**) | `review.sh 87 --builder opencode --reviewer pi --post-github` |
+| **Pi** | **Claude Code** | `review.sh 87 --builder pi --reviewer claude --post-github` |
+
+**Automatic distinct-reviewer selection:** If you run `linear-worker` from the agent currently configured as `review.agent` (for example, Codex is configured as the default reviewer, and today you invoke `$linear-worker ENG-42` from Codex), `review.sh --builder codex` automatically picks another distinct agent from `agents.connected` in `.linear-worker.json` so the PR is still reviewed by a second model.
+
+---
+
 ## Per-Agent Details
 
 ### Claude Code
 
 - **Discovery**: Reads `.claude/skills/<name>/SKILL.md` in the repository and `~/.claude/skills/<name>/SKILL.md` globally.
-- **Invocation**: Type `/linear-worker`, `/linear-worker go`, `/linear-worker ENG-42`, or `/linear-worker batch 3` directly in the Claude Code prompt.
+- **Invocation**: Type `/linear-worker`, `/linear-worker go`, `/linear-worker ENG-42`, `/linear-worker pr-review #87 --reviewer codex`, or `/linear-worker batch 3` directly in the Claude Code prompt.
 - **Execution & Isolation**:
   - Main conversation runs `scripts/linear.sh` to list/pick issues and move the chosen ticket to `In Progress`.
   - Spawns a `general-purpose` subagent via the `Agent` tool with `isolation: "worktree"`, keeping the primary checkout untouched while implementing, testing, and creating the PR.
@@ -28,7 +71,7 @@
 ### OpenAI Codex CLI
 
 - **Discovery**: Walks from the current working directory up to the repository root looking for `.agents/skills/<name>/SKILL.md`, and checks `~/.agents/skills/<name>/SKILL.md` globally.
-- **Invocation**: Reference `$linear-worker` explicitly (e.g., `$linear-worker ENG-42`), open `/skills`, or describe the task naturally.
+- **Invocation**: Reference `$linear-worker` explicitly (e.g., `$linear-worker ENG-42` or `$linear-worker pr-review #87 --reviewer claude`), open `/skills`, or describe the task naturally.
 - **Execution & Isolation**:
   - When Codex multi-agent orchestration (`spawn_agent`) or managed worktrees are enabled, delegate each ticket to an isolated worker.
   - Otherwise, use the portable `git worktree add .worktrees/<branch-slug> -b <branch> origin/<base>` workflow so your primary working directory stays clean.

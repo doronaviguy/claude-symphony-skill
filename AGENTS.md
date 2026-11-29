@@ -5,14 +5,15 @@ Repository instructions for coding agents (Claude Code, OpenAI Codex CLI, Google
 ## Repository Layout
 
 - `skills/linear-worker/` — **Canonical skill** following the [Agent Skills open standard](https://agentskills.io):
-  - `SKILL.md` — Workflow instructions and mode definitions
+  - `SKILL.md` — Workflow instructions and mode definitions (including cross-model PR review)
   - `scripts/linear.sh` — Portable Linear GraphQL helper (Bash 3.2+, `curl`, `jq`)
-  - `scripts/setup.sh` — Interactive/CLI Linear discovery and `.linear-worker.json` + `.env` generator
-  - `references/agents.md` — Per-agent discovery, invocation, and isolation notes
+  - `scripts/setup.sh` — Interactive/CLI Linear discovery, multi-agent CLI detection, and `.linear-worker.json` + `.env` generator
+  - `scripts/review.sh` — Portable second-model PR reviewer (read-only CLI dispatch for all 5 agents, GitHub & Linear posting)
+  - `references/agents.md` — Per-agent discovery, invocation, isolation, and second-model reviewer CLI reference
 - `.agents/skills/linear-worker` — Symlink to `../../skills/linear-worker` (out-of-the-box discovery for Codex, Antigravity, OpenCode, and Pi)
 - `.claude/skills/linear-worker` — Symlink to `../../skills/linear-worker` (out-of-the-box discovery for Claude Code)
 - `install.sh` — One-command installer for all 5 agents (`project` or `global` scope, `--copy` or `--symlink`, `--dry-run`, `--uninstall`)
-- `tests/test_skill.sh` — Automated test suite verifying skill structure, secret/UUID hygiene, `linear.sh`, `setup.sh`, and `install.sh`
+- `tests/test_skill.sh` — Automated test suite verifying skill structure, secret/UUID hygiene, `linear.sh`, `setup.sh`, `review.sh`, and `install.sh`
 - `demo/` — Demo video, animated GIF, and poster image embedded in `README.md`
 
 ## Rules & Conventions

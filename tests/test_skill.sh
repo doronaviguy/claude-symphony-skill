@@ -8,6 +8,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SKILL_DIR="${REPO_ROOT}/skills/linear-worker"
 LINEAR_SH="${SKILL_DIR}/scripts/linear.sh"
 SETUP_SH="${SKILL_DIR}/scripts/setup.sh"
+REVIEW_SH="${SKILL_DIR}/scripts/review.sh"
 INSTALL_SH="${REPO_ROOT}/install.sh"
 
 PASS_COUNT=0
@@ -79,6 +80,7 @@ printf '\n1. Skill structure, syntax, and frontmatter\n'
 assert_file "${SKILL_DIR}/SKILL.md" "canonical SKILL.md exists"
 assert_file "${LINEAR_SH}" "scripts/linear.sh exists"
 assert_file "${SETUP_SH}" "scripts/setup.sh exists"
+assert_file "${REVIEW_SH}" "scripts/review.sh exists"
 assert_file "${SKILL_DIR}/references/agents.md" "references/agents.md exists"
 assert_file "${INSTALL_SH}" "install.sh exists"
 assert_file "${REPO_ROOT}/LICENSE" "LICENSE exists"
@@ -86,14 +88,14 @@ assert_file "${REPO_ROOT}/.env.example" ".env.example exists"
 assert_file "${REPO_ROOT}/AGENTS.md" "AGENTS.md exists"
 assert_file "${REPO_ROOT}/CLAUDE.md" "CLAUDE.md exists"
 
-if [ -x "$LINEAR_SH" ] && [ -x "$SETUP_SH" ] && [ -x "$INSTALL_SH" ]; then
+if [ -x "$LINEAR_SH" ] && [ -x "$SETUP_SH" ] && [ -x "$REVIEW_SH" ] && [ -x "$INSTALL_SH" ]; then
   pass "helper and installer scripts are executable"
 else
   fail "one or more scripts are not executable"
 fi
 
-for script in "$LINEAR_SH" "$SETUP_SH" "$INSTALL_SH" "${REPO_ROOT}/tests/test_skill.sh"; do
-  if bash -n "$script"; then
+for script in "$LINEAR_SH" "$SETUP_SH" "$REVIEW_SH" "$INSTALL_SH" "${REPO_ROOT}/tests/test_skill.sh"; do
+  if /bin/bash -n "$script"; then
     pass "bash -n syntax valid: $(basename "$script")"
   else
     fail "bash -n syntax invalid: ${script}"
@@ -124,7 +126,7 @@ assert_eq "MIT" "$fm_license" "frontmatter license is MIT"
 
 # Required workflow modes documented in SKILL.md
 skill_body="$(cat "${SKILL_DIR}/SKILL.md")"
-for keyword in "Interactive pick" "Auto-pick" "Specific ticket" "Parallel batch" "Bugfix / hotfix" "PR review follow-up" "Plan-only / dry-run" "Filtered queue"; do
+for keyword in "Interactive pick" "Auto-pick" "Specific ticket" "Parallel batch" "Bugfix / hotfix" "Cross-Model PR Review" "PR review follow-up" "Plan-only / dry-run" "Filtered queue"; do
   assert_contains "$skill_body" "$keyword" "SKILL.md documents mode: ${keyword}"
 done
 
@@ -161,6 +163,7 @@ scan_files=(
   "${SKILL_DIR}/SKILL.md"
   "${SKILL_DIR}/scripts/linear.sh"
   "${SKILL_DIR}/scripts/setup.sh"
+  "${SKILL_DIR}/scripts/review.sh"
   "${SKILL_DIR}/references/agents.md"
   "${REPO_ROOT}/install.sh"
   "${REPO_ROOT}/AGENTS.md"
@@ -350,6 +353,13 @@ mkdir -p "$SETUP_TMP"
 
 setup_help="$("$SETUP_SH" --help)"
 assert_contains "$setup_help" "--dry-run" "setup.sh --help documents --dry-run"
+assert_contains "$setup_help" "--agents" "setup.sh --help documents --agents"
+assert_contains "$setup_help" "--builder" "setup.sh --help documents --builder"
+assert_contains "$setup_help" "--reviewer" "setup.sh --help documents --reviewer"
+assert_contains "$setup_help" "--reviewer-model" "setup.sh --help documents --reviewer-model"
+assert_contains "$setup_help" "--auto-fix" "setup.sh --help documents --auto-fix"
+assert_contains "$setup_help" "--max-review-rounds" "setup.sh --help documents --max-review-rounds"
+assert_contains "$setup_help" "--install-agents" "setup.sh --help documents --install-agents"
 
 # Non-interactive without API key must fail cleanly
 if LINEAR_API_KEY="" "$SETUP_SH" --non-interactive --env-file "${SETUP_TMP}/missing.env" --config "${SETUP_TMP}/cfg.json" >/dev/null 2>&1; then
@@ -359,7 +369,7 @@ else
 fi
 
 # Dry-run validates & prints config without writing files
-dry_out="$(MOCK_LOG_FILE="$MOCK_LOG" LINEAR_CURL_CMD="$MOCK_CURL" "$SETUP_SH" \
+dry_out="$(MOCK_LOG_FILE="$MOCK_LOG" LINEAR_CURL_CMD="$MOCK_CURL" LINEAR_WORKER_DETECTED_AGENTS="claude,codex,antigravity" "$SETUP_SH" \
   --api-key "lin_api_mock_key_12345" \
   --team ENG \
   --project web-app \
@@ -372,12 +382,14 @@ dry_out="$(MOCK_LOG_FILE="$MOCK_LOG" LINEAR_CURL_CMD="$MOCK_CURL" "$SETUP_SH" \
 assert_contains "$dry_out" '"workspaceSlug": "acme"' "setup.sh --dry-run resolves workspaceSlug"
 assert_contains "$dry_out" '"key": "ENG"' "setup.sh --dry-run resolves team"
 assert_contains "$dry_out" '"slugId": "web-app"' "setup.sh --dry-run resolves project"
+assert_contains "$dry_out" '"builder": "claude"' "setup.sh --dry-run selects detected builder"
+assert_contains "$dry_out" '"reviewer": "codex"' "setup.sh --dry-run selects distinct second-model reviewer"
 assert_not_exists "${SETUP_TMP}/.linear-worker.json" "setup.sh --dry-run does not create .linear-worker.json"
 assert_not_exists "${SETUP_TMP}/.env" "setup.sh --dry-run does not create .env"
 
-# Real run preserves existing .env entries and writes valid .linear-worker.json
+# Real run preserves existing .env entries and writes valid .linear-worker.json with multi-agent config
 printf 'OTHER_VAR=keep_me\n' > "${SETUP_TMP}/.env"
-MOCK_LOG_FILE="$MOCK_LOG" LINEAR_CURL_CMD="$MOCK_CURL" "$SETUP_SH" \
+MOCK_LOG_FILE="$MOCK_LOG" LINEAR_CURL_CMD="$MOCK_CURL" LINEAR_WORKER_DETECTED_AGENTS="claude,codex,antigravity" "$SETUP_SH" \
   --api-key "lin_api_mock_key_12345" \
   --team ENG \
   --project web-app \
@@ -389,9 +401,91 @@ MOCK_LOG_FILE="$MOCK_LOG" LINEAR_CURL_CMD="$MOCK_CURL" "$SETUP_SH" \
 assert_file "${SETUP_TMP}/.linear-worker.json" "setup.sh writes .linear-worker.json"
 assert_eq "55555555-5555-5555-5555-555555555503" "$(jq -r '.states.inProgress.id' "${SETUP_TMP}/.linear-worker.json")" "setup.sh maps In Progress state ID"
 assert_eq "55555555-5555-5555-5555-555555555504" "$(jq -r '.states.inReview.id' "${SETUP_TMP}/.linear-worker.json")" "setup.sh maps In Review state ID"
+assert_eq "claude,codex,antigravity" "$(jq -r '.agents.connected | join(",")' "${SETUP_TMP}/.linear-worker.json")" "setup.sh persists detected agents.connected"
+assert_eq "claude" "$(jq -r '.agents.builder' "${SETUP_TMP}/.linear-worker.json")" "setup.sh persists agents.builder"
+assert_eq "codex" "$(jq -r '.agents.reviewer' "${SETUP_TMP}/.linear-worker.json")" "setup.sh persists agents.reviewer"
+assert_eq "true" "$(jq -r '.review.enabled' "${SETUP_TMP}/.linear-worker.json")" "setup.sh enables review by default with 2+ agents"
+assert_eq "codex" "$(jq -r '.review.agent' "${SETUP_TMP}/.linear-worker.json")" "setup.sh persists review.agent"
+assert_eq "true" "$(jq -r '.review.autoFix' "${SETUP_TMP}/.linear-worker.json")" "setup.sh enables review.autoFix by default"
+assert_eq "2" "$(jq -r '.review.maxRounds' "${SETUP_TMP}/.linear-worker.json")" "setup.sh sets review.maxRounds=2 by default"
+assert_eq "true" "$(jq -r '.review.postToGithub' "${SETUP_TMP}/.linear-worker.json")" "setup.sh sets review.postToGithub=true"
+assert_eq "true" "$(jq -r '.review.postToLinear' "${SETUP_TMP}/.linear-worker.json")" "setup.sh sets review.postToLinear=true"
 env_after="$(cat "${SETUP_TMP}/.env")"
 assert_contains "$env_after" "OTHER_VAR=keep_me" "setup.sh preserves existing .env variables"
 assert_contains "$env_after" "LINEAR_API_KEY=lin_api_mock_key_12345" "setup.sh saves LINEAR_API_KEY to .env"
+
+# Explicit multi-agent CLI flags (--agents, --builder, --reviewer, --reviewer-model, --auto-fix, --max-review-rounds)
+MOCK_LOG_FILE="$MOCK_LOG" LINEAR_CURL_CMD="$MOCK_CURL" "$SETUP_SH" \
+  --api-key "lin_api_mock_key_12345" \
+  --team ENG \
+  --project none \
+  --agents "claude,codex,antigravity,pi" \
+  --builder antigravity \
+  --reviewer claude \
+  --reviewer-model claude-sonnet-4-6 \
+  --auto-fix \
+  --max-review-rounds 3 \
+  --config "${SETUP_TMP}/multi.json" \
+  --env-file "${SETUP_TMP}/multi.env" \
+  --non-interactive >/dev/null
+
+assert_eq "claude,codex,antigravity,pi" "$(jq -r '.agents.connected | join(",")' "${SETUP_TMP}/multi.json")" "setup.sh respects --agents CSV"
+assert_eq "antigravity" "$(jq -r '.agents.builder' "${SETUP_TMP}/multi.json")" "setup.sh respects --builder"
+assert_eq "claude" "$(jq -r '.agents.reviewer' "${SETUP_TMP}/multi.json")" "setup.sh respects --reviewer"
+assert_eq "claude-sonnet-4-6" "$(jq -r '.review.model' "${SETUP_TMP}/multi.json")" "setup.sh respects --reviewer-model"
+assert_eq "3" "$(jq -r '.review.maxRounds' "${SETUP_TMP}/multi.json")" "setup.sh respects --max-review-rounds"
+
+# Single detected agent disables review by default; empty detection falls back to claude,codex,antigravity
+MOCK_LOG_FILE="$MOCK_LOG" LINEAR_CURL_CMD="$MOCK_CURL" LINEAR_WORKER_DETECTED_AGENTS="pi" "$SETUP_SH" \
+  --api-key "lin_api_mock_key_12345" \
+  --team ENG \
+  --project none \
+  --config "${SETUP_TMP}/single.json" \
+  --env-file "${SETUP_TMP}/single.env" \
+  --non-interactive >/dev/null
+
+assert_eq "pi" "$(jq -r '.agents.connected | join(",")' "${SETUP_TMP}/single.json")" "setup.sh uses single detected agent"
+assert_eq "false" "$(jq -r '.review.enabled' "${SETUP_TMP}/single.json")" "setup.sh disables review when only 1 agent detected"
+assert_eq "null" "$(jq -r '.agents.reviewer' "${SETUP_TMP}/single.json")" "setup.sh sets agents.reviewer to null when disabled"
+
+MOCK_LOG_FILE="$MOCK_LOG" LINEAR_CURL_CMD="$MOCK_CURL" LINEAR_WORKER_DETECTED_AGENTS="" "$SETUP_SH" \
+  --api-key "lin_api_mock_key_12345" \
+  --team ENG \
+  --project none \
+  --config "${SETUP_TMP}/fallback.json" \
+  --env-file "${SETUP_TMP}/fallback.env" \
+  --non-interactive >/dev/null
+
+assert_eq "claude,codex,antigravity" "$(jq -r '.agents.connected | join(",")' "${SETUP_TMP}/fallback.json")" "setup.sh falls back to claude,codex,antigravity when none detected"
+
+# Explicit --reviewer none --no-auto-fix
+MOCK_LOG_FILE="$MOCK_LOG" LINEAR_CURL_CMD="$MOCK_CURL" "$SETUP_SH" \
+  --api-key "lin_api_mock_key_12345" \
+  --team ENG \
+  --project none \
+  --agents claude,codex \
+  --reviewer none \
+  --no-auto-fix \
+  --config "${SETUP_TMP}/noreview.json" \
+  --env-file "${SETUP_TMP}/noreview.env" \
+  --non-interactive >/dev/null
+
+assert_eq "false" "$(jq -r '.review.enabled' "${SETUP_TMP}/noreview.json")" "setup.sh --reviewer none sets review.enabled=false"
+assert_eq "false" "$(jq -r '.review.autoFix' "${SETUP_TMP}/noreview.json")" "setup.sh --no-auto-fix sets review.autoFix=false"
+
+# --install-agents --dry-run invokes install.sh in dry-run mode
+inst_dry_out="$(cd "$SETUP_TMP" && MOCK_LOG_FILE="$MOCK_LOG" LINEAR_CURL_CMD="$MOCK_CURL" "$SETUP_SH" \
+  --api-key "lin_api_mock_key_12345" \
+  --team ENG \
+  --project none \
+  --agents claude,codex \
+  --install-agents \
+  --config "${SETUP_TMP}/inst.json" \
+  --env-file "${SETUP_TMP}/inst.env" \
+  --dry-run \
+  --non-interactive)"
+assert_contains "$inst_dry_out" "[dry-run] copy (claude):" "setup.sh --install-agents --dry-run invokes install.sh dry-run"
+assert_not_exists "${SETUP_TMP}/.claude/skills/linear-worker" "setup.sh --install-agents --dry-run creates no skill dirs"
 
 # ===========================================================================
 # 5. install.sh Tests Across All 5 Agents (Project & Global Scopes)
@@ -415,8 +509,8 @@ assert_not_exists "${PROJ_TMP}/.agents/skills/linear-worker" "install.sh --dry-r
 "$INSTALL_SH" --agent all --scope project --target "$PROJ_TMP" --copy >/dev/null
 for rel in ".claude/skills/linear-worker" ".agents/skills/linear-worker" ".opencode/skills/linear-worker" ".pi/skills/linear-worker"; do
   assert_file "${PROJ_TMP}/${rel}/SKILL.md" "project copy installed: ${rel}/SKILL.md"
-  if [ -x "${PROJ_TMP}/${rel}/scripts/linear.sh" ] && [ -x "${PROJ_TMP}/${rel}/scripts/setup.sh" ]; then
-    pass "project copy preserves executable scripts: ${rel}"
+  if [ -x "${PROJ_TMP}/${rel}/scripts/linear.sh" ] && [ -x "${PROJ_TMP}/${rel}/scripts/setup.sh" ] && [ -x "${PROJ_TMP}/${rel}/scripts/review.sh" ]; then
+    pass "project copy preserves executable scripts (linear, setup, review): ${rel}"
   else
     fail "project copy missing executable scripts: ${rel}"
   fi
@@ -473,6 +567,276 @@ if "$INSTALL_SH" --agent claude --scope invalid >/dev/null 2>&1; then
 else
   pass "install.sh rejects invalid --scope"
 fi
+
+# ===========================================================================
+# 6. review.sh Second-Model PR Review Tests
+# ===========================================================================
+printf '\n6. review.sh second-model PR review, CLI dispatch, and posting\n'
+
+REV_TMP="${TMP_ROOT}/review_test"
+REV_BIN="${REV_TMP}/bin"
+mkdir -p "$REV_TMP" "$REV_BIN"
+
+review_help="$("$REVIEW_SH" --help)"
+assert_contains "$review_help" "--reviewer" "review.sh --help documents --reviewer"
+assert_contains "$review_help" "--post-github" "review.sh --help documents --post-github"
+assert_contains "$review_help" "--post-linear" "review.sh --help documents --post-linear"
+assert_contains "$review_help" "--dry-run" "review.sh --help documents --dry-run"
+assert_contains "$review_help" "--format" "review.sh --help documents --format"
+
+# Mock gh CLI
+GH_LOG="${REV_TMP}/gh_calls.log"
+MOCK_GH="${REV_BIN}/gh"
+cat > "$MOCK_GH" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$*" >> "$GH_LOG_FILE"
+
+if [ "${1:-}" = "pr" ] && [ "${2:-}" = "view" ]; then
+  cat <<'JSON'
+{"number":87,"title":"feat(ENG-42): verify webhook signatures","body":"Adds HMAC-SHA256 verification for incoming webhooks.","url":"https://github.com/acme/web/pull/87","baseRefName":"main","headRefName":"feat/eng-42-verify-webhook-signatures","author":{"login":"alexdev"},"files":[{"path":"src/webhook.ts","additions":45,"deletions":3},{"path":"tests/webhook.test.ts","additions":60,"deletions":0}],"additions":105,"deletions":3}
+JSON
+  exit 0
+fi
+
+if [ "${1:-}" = "pr" ] && [ "${2:-}" = "diff" ]; then
+  if [ "${MOCK_LARGE_DIFF:-0}" = "1" ]; then
+    printf 'diff --git a/src/webhook.ts b/src/webhook.ts\n'
+    # Generate > 300 bytes of diff content for truncation test
+    i=0
+    while [ "$i" -lt 20 ]; do
+      printf '+const line_%d = "abcdefghijklmnopqrstuvwxyz0123456789";\n' "$i"
+      i=$((i + 1))
+    done
+    exit 0
+  fi
+  cat <<'DIFF'
+diff --git a/src/webhook.ts b/src/webhook.ts
+--- a/src/webhook.ts
++++ b/src/webhook.ts
+@@ -1,3 +1,12 @@
++import crypto from "crypto";
++export function verifySignature(payload: string, sig: string, secret: string): boolean {
++  const expected = crypto.createHmac("sha256", secret).update(payload).digest("hex");
++  return crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
++}
+DIFF
+  exit 0
+fi
+
+if [ "${1:-}" = "pr" ] && [ "${2:-}" = "review" ]; then
+  if [ "${MOCK_SELF_REVIEW_ERROR:-0}" = "1" ]; then
+    case " $* " in
+      *" --approve "*|*" --request-changes "*)
+        printf 'GraphQL: Review Can not approve your own pull request\n' >&2
+        exit 1
+        ;;
+    esac
+  fi
+  exit 0
+fi
+
+printf 'unexpected mock gh command: %s\n' "$*" >&2
+exit 1
+EOF
+chmod +x "$MOCK_GH"
+
+# Mock reviewer responses (APPROVE, REQUEST_CHANGES, fenced JSON)
+MOCK_APPROVE="${REV_TMP}/mock_approve.sh"
+cat > "$MOCK_APPROVE" <<'EOF'
+#!/usr/bin/env bash
+cat >/dev/null
+cat <<'JSON'
+{"verdict":"APPROVE","summary":"Clean HMAC-SHA256 verification with constant-time comparison and thorough tests.","findings":[]}
+JSON
+EOF
+chmod +x "$MOCK_APPROVE"
+
+MOCK_FENCED_APPROVE="${REV_TMP}/mock_fenced_approve.sh"
+cat > "$MOCK_FENCED_APPROVE" <<'EOF'
+#!/usr/bin/env bash
+cat >/dev/null
+cat <<'TXT'
+```json
+{"verdict":"APPROVE","summary":"Looks solid after fenced JSON extraction.","findings":[{"severity":"nit","file":"src/webhook.ts","line":4,"message":"Consider naming constant.","fix":"Extract DIGEST_ALG"}]}
+```
+TXT
+EOF
+chmod +x "$MOCK_FENCED_APPROVE"
+
+MOCK_REQ_CHANGES="${REV_TMP}/mock_req_changes.sh"
+cat > "$MOCK_REQ_CHANGES" <<'EOF'
+#!/usr/bin/env bash
+cat >/dev/null
+cat <<'JSON'
+{"verdict":"REQUEST_CHANGES","summary":"Missing timestamp freshness check leaves endpoint open to replay attacks.","findings":[{"severity":"blocking","file":"src/webhook.ts","line":3,"message":"Reject timestamps older than 5 minutes to prevent replay attacks.","fix":"Validate Math.abs(Date.now()/1000 - timestamp) <= 300 before HMAC check."}]}
+JSON
+EOF
+chmod +x "$MOCK_REQ_CHANGES"
+
+# Config with 3 connected agents (builder=claude, reviewer=codex)
+REV_CFG="${REV_TMP}/.linear-worker.json"
+cat > "$REV_CFG" <<'JSON'
+{
+  "workspaceSlug": "acme",
+  "defaultBaseBranch": "main",
+  "team": {"id": "33333333-3333-3333-3333-333333333333", "key": "ENG", "name": "Engineering"},
+  "project": null,
+  "states": {},
+  "agents": {
+    "connected": ["claude", "codex", "antigravity"],
+    "builder": "claude",
+    "reviewer": "codex"
+  },
+  "review": {
+    "enabled": true,
+    "agent": "codex",
+    "model": "gpt-5.4",
+    "autoFix": true,
+    "maxRounds": 2,
+    "postToGithub": true,
+    "postToLinear": true
+  }
+}
+JSON
+
+# 6a. Dry-run resolves configured reviewer & generates prompt without invoking AI or posting
+: > "$GH_LOG"
+rev_dry="$(GH_LOG_FILE="$GH_LOG" LINEAR_WORKER_GH_CMD="$MOCK_GH" LINEAR_CONFIG_FILE="$REV_CFG" \
+  LINEAR_ENV_FILE="$ENV_TEST_FILE" MOCK_LOG_FILE="$MOCK_LOG" LINEAR_CURL_CMD="$MOCK_CURL" \
+  "$REVIEW_SH" "#87" --issue ENG-42 --dry-run)"
+assert_contains "$rev_dry" "Reviewer:     codex (model: gpt-5.4)" "review.sh --dry-run resolves configured reviewer and model"
+assert_contains "$rev_dry" "Validate HMAC-SHA256 header" "review.sh --dry-run embeds Linear issue description"
+assert_contains "$rev_dry" "verifySignature" "review.sh --dry-run embeds PR diff"
+if grep -q "pr review" "$GH_LOG"; then
+  fail "review.sh --dry-run must not call gh pr review"
+else
+  pass "review.sh --dry-run does not post to GitHub"
+fi
+
+# 6b. Distinct reviewer auto-selection when --builder equals configured reviewer (codex -> claude)
+rev_switch_json="$(GH_LOG_FILE="$GH_LOG" LINEAR_WORKER_GH_CMD="$MOCK_GH" LINEAR_CONFIG_FILE="$REV_CFG" \
+  "$REVIEW_SH" 87 --builder codex --dry-run --format json 2>"${REV_TMP}/switch.stderr")"
+assert_eq "claude" "$(printf '%s' "$rev_switch_json" | jq -r '.reviewer.agent')" "review.sh auto-selects distinct agent when --builder matches configured reviewer"
+assert_eq "" "$(printf '%s' "$rev_switch_json" | jq -r '.reviewer.model')" "review.sh clears mismatched configured model when auto-switching agent"
+
+# 6c. Warning when only 1 agent is configured and --builder matches reviewer
+REV_SINGLE_CFG="${REV_TMP}/single.json"
+cat > "$REV_SINGLE_CFG" <<'JSON'
+{
+  "agents": {"connected": ["codex"], "builder": "codex", "reviewer": "codex"},
+  "review": {"enabled": true, "agent": "codex", "model": ""}
+}
+JSON
+GH_LOG_FILE="$GH_LOG" LINEAR_WORKER_GH_CMD="$MOCK_GH" LINEAR_CONFIG_FILE="$REV_SINGLE_CFG" \
+  "$REVIEW_SH" 87 --builder codex --dry-run >/dev/null 2>"${REV_TMP}/single_warn.stderr"
+assert_contains "$(cat "${REV_TMP}/single_warn.stderr")" "warning:" "review.sh warns when only one agent is configured and matches builder"
+
+# 6d. Diff truncation when diff exceeds LINEAR_WORKER_MAX_DIFF_BYTES
+rev_trunc="$(MOCK_LARGE_DIFF=1 LINEAR_WORKER_MAX_DIFF_BYTES=120 GH_LOG_FILE="$GH_LOG" LINEAR_WORKER_GH_CMD="$MOCK_GH" \
+  LINEAR_CONFIG_FILE="$REV_CFG" "$REVIEW_SH" 87 --dry-run)"
+assert_contains "$rev_trunc" "PR diff truncated at 120 bytes" "review.sh truncates oversized PR diffs cleanly"
+
+# 6e. APPROVE verdict (exit 0) + GitHub --approve + Linear comment posting
+: > "$GH_LOG"
+: > "$MOCK_LOG"
+rev_approve_md="$(GH_LOG_FILE="$GH_LOG" LINEAR_WORKER_GH_CMD="$MOCK_GH" LINEAR_WORKER_REVIEW_CMD="$MOCK_APPROVE" \
+  LINEAR_CONFIG_FILE="$REV_CFG" LINEAR_ENV_FILE="$ENV_TEST_FILE" MOCK_LOG_FILE="$MOCK_LOG" LINEAR_CURL_CMD="$MOCK_CURL" \
+  "$REVIEW_SH" 87 --issue ENG-42 --post-github --post-linear)"
+assert_contains "$rev_approve_md" "**Verdict:** \`APPROVE\`" "review.sh markdown output includes APPROVE verdict"
+assert_contains "$rev_approve_md" "Codex (\`codex\`)" "review.sh markdown output attributes Codex reviewer"
+assert_contains "$(cat "$GH_LOG")" "pr review 87 --approve" "review.sh posts GitHub approval via gh pr review --approve"
+last_linear_req="$(tail -n 1 "$MOCK_LOG")"
+assert_contains "$(printf '%s' "$last_linear_req" | jq -r '.variables.body')" "Second-Model PR Review (Codex)" "review.sh posts concise review summary to Linear"
+
+# 6f. Fenced JSON parsing + --format json output
+rev_fenced_json="$(GH_LOG_FILE="$GH_LOG" LINEAR_WORKER_GH_CMD="$MOCK_GH" LINEAR_WORKER_REVIEW_CMD="$MOCK_FENCED_APPROVE" \
+  LINEAR_CONFIG_FILE="$REV_CFG" "$REVIEW_SH" 87 --format json)"
+assert_eq "APPROVE" "$(printf '%s' "$rev_fenced_json" | jq -r '.verdict')" "review.sh extracts JSON wrapped in markdown fences"
+assert_eq "1" "$(printf '%s' "$rev_fenced_json" | jq -r '.nitCount')" "review.sh counts nit findings accurately in JSON output"
+
+# 6g. REQUEST_CHANGES verdict (exit 2) + GitHub --request-changes
+: > "$GH_LOG"
+set +e
+rev_rc_out="$(GH_LOG_FILE="$GH_LOG" LINEAR_WORKER_GH_CMD="$MOCK_GH" LINEAR_WORKER_REVIEW_CMD="$MOCK_REQ_CHANGES" \
+  LINEAR_CONFIG_FILE="$REV_CFG" "$REVIEW_SH" 87 --post-github)"
+rev_rc_code=$?
+set -e
+assert_eq "2" "$rev_rc_code" "review.sh exits with code 2 on REQUEST_CHANGES"
+assert_contains "$rev_rc_out" "**[BLOCKING]** \`src/webhook.ts:3\`" "review.sh formats blocking finding with file and line"
+assert_contains "$(cat "$GH_LOG")" "pr review 87 --request-changes" "review.sh posts --request-changes to GitHub"
+
+# 6h. GitHub self-review fallback (--approve fails -> retries with --comment and exits 0)
+: > "$GH_LOG"
+GH_LOG_FILE="$GH_LOG" MOCK_SELF_REVIEW_ERROR=1 LINEAR_WORKER_GH_CMD="$MOCK_GH" LINEAR_WORKER_REVIEW_CMD="$MOCK_APPROVE" \
+  LINEAR_CONFIG_FILE="$REV_CFG" "$REVIEW_SH" 87 --post-github >/dev/null 2>"${REV_TMP}/fallback.stderr"
+assert_contains "$(cat "$GH_LOG")" "pr review 87 --approve" "self-review fallback first attempts --approve"
+assert_contains "$(cat "$GH_LOG")" "pr review 87 --comment" "self-review fallback retries with --comment"
+assert_contains "$(cat "${REV_TMP}/fallback.stderr")" "falling back to gh pr review --comment" "self-review fallback logs clear warning"
+
+# 6i. Verified real CLI flag dispatch for all 5 agents (claude, codex, agy, opencode, pi)
+CLI_LOG="${REV_TMP}/cli_dispatch.log"
+: > "$CLI_LOG"
+
+cat > "${REV_BIN}/claude" <<'EOF'
+#!/usr/bin/env bash
+cat >/dev/null
+printf 'claude:%s\n' "$*" >> "$CLI_LOG_FILE"
+printf '{"verdict":"APPROVE","summary":"Claude review ok","findings":[]}\n'
+EOF
+
+cat > "${REV_BIN}/codex" <<'EOF'
+#!/usr/bin/env bash
+cat >/dev/null
+printf 'codex:%s\n' "$*" >> "$CLI_LOG_FILE"
+out_file=""
+while [ $# -gt 0 ]; do
+  if [ "$1" = "-o" ]; then shift; out_file="$1"; fi
+  shift || true
+done
+printf '{"verdict":"APPROVE","summary":"Codex review ok","findings":[]}\n' > "$out_file"
+EOF
+
+cat > "${REV_BIN}/agy" <<'EOF'
+#!/usr/bin/env bash
+printf 'agy:%s %s %s %s %s %s %s\n' "$1" "$2" "$3" "$4" "$5" "$6" "$7" >> "$CLI_LOG_FILE"
+printf '{"verdict":"APPROVE","summary":"Antigravity review ok","findings":[]}\n'
+EOF
+
+cat > "${REV_BIN}/opencode" <<'EOF'
+#!/usr/bin/env bash
+printf 'opencode:%s %s %s\n' "$1" "$2" "$3" >> "$CLI_LOG_FILE"
+printf '{"verdict":"APPROVE","summary":"OpenCode review ok","findings":[]}\n'
+EOF
+
+cat > "${REV_BIN}/pi" <<'EOF'
+#!/usr/bin/env bash
+printf 'pi:%s %s %s %s %s\n' "$1" "$2" "$3" "$4" "$5" >> "$CLI_LOG_FILE"
+printf '{"verdict":"APPROVE","summary":"Pi review ok","findings":[]}\n'
+EOF
+
+chmod +x "${REV_BIN}/claude" "${REV_BIN}/codex" "${REV_BIN}/agy" "${REV_BIN}/opencode" "${REV_BIN}/pi"
+
+for pair in \
+  "claude:claude-sonnet-4-6" \
+  "codex:o3" \
+  "antigravity:gemini-2.5-pro" \
+  "opencode:anthropic/claude-sonnet-4-6" \
+  "pi:sonnet"; do
+  ag="${pair%%:*}"
+  mdl="${pair#*:}"
+  bld="claude"
+  [ "$ag" = "claude" ] && bld="codex"
+  PATH="${REV_BIN}:${PATH}" CLI_LOG_FILE="$CLI_LOG" GH_LOG_FILE="$GH_LOG" LINEAR_WORKER_GH_CMD="$MOCK_GH" \
+    LINEAR_CONFIG_FILE="$REV_CFG" "$REVIEW_SH" 87 --builder "$bld" --reviewer "$ag" --model "$mdl" >/dev/null
+done
+
+cli_log_text="$(cat "$CLI_LOG")"
+assert_contains "$cli_log_text" "claude:-p --permission-mode plan --model claude-sonnet-4-6" "review.sh dispatches verified Claude Code flags"
+assert_contains "$cli_log_text" "codex:exec -s read-only -m o3 -o " "review.sh dispatches verified Codex CLI flags"
+assert_contains "$cli_log_text" "agy:-p --mode plan --model gemini-2.5-pro --output-format text" "review.sh dispatches verified Antigravity CLI flags"
+assert_contains "$cli_log_text" "opencode:run -m anthropic/claude-sonnet-4-6" "review.sh dispatches verified OpenCode CLI flags"
+assert_contains "$cli_log_text" "pi:-p --no-session --no-tools --model sonnet" "review.sh dispatches verified Pi CLI flags"
 
 # ===========================================================================
 # Summary
