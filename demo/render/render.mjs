@@ -28,12 +28,13 @@ const DPR = 1.5; // 1280x720 @ 1.5x => exact 1920x1080 Full HD
 const POSTER_TIME = 3.8;
 const KEY_STILLS = [
   { name: '01-hero-poster.png', t: 3.8 },
-  { name: '02-pick-issue.png', t: 8.8 },
-  { name: '03-card-in-progress.png', t: 11.4 },
-  { name: '04-worktree-commits.png', t: 18.2 },
-  { name: '05-tests-pr-opened.png', t: 22.0 },
-  { name: '06-in-review-summary.png', t: 27.6 },
-  { name: '07-workflows-install.png', t: 34.8 },
+  { name: '02-onboarding-multi-agent.png', t: 10.6 },
+  { name: '03-pick-issue.png', t: 17.5 },
+  { name: '04-worktree-pr.png', t: 26.2 },
+  { name: '05a-review-blocking.png', t: 29.8 },
+  { name: '05b-review-approved.png', t: 35.1 },
+  { name: '06-shipped-synced.png', t: 40.3 },
+  { name: '07-workflows-finale.png', t: 45.2 },
 ];
 
 function findChrome() {
