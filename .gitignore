@@ -1,9 +1,11 @@
 # OS
 .DS_Store
 
-# Secrets
+# Secrets & local config
 .env
+.linear-worker.json
+.claude/settings.local.json
 
-# Demo artifacts
-demo/*.gif
-demo/*.mp4
+# Agent local worktrees & temporary files
+.claude/worktrees/
+.worktrees/

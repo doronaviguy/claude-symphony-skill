@@ -1,20 +1,28 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to Claude Code when working in this repository. For full cross-agent repository guidelines, see `AGENTS.md`.
 
 ## What This Repo Is
 
-A demonstration repository for the `linear-worker` Claude Code skill — an end-to-end workflow that picks Linear issues, implements them in isolated worktrees, runs tests, creates PRs, and moves tickets to review.
+The canonical repository for the `linear-worker` cross-agent skill — a workflow that picks Linear issues, implements them in isolated git worktrees, runs tests, opens GitHub PRs, and moves tickets to In Review across Claude Code, OpenAI Codex, Google Antigravity, OpenCode, and Pi.
 
 ## Key Files
 
-- `.claude/skills/linear-worker.md` — The skill definition (template with placeholder IDs)
-- `README.md` — Setup guide and architecture explanation
+- `skills/linear-worker/SKILL.md` — Canonical skill definition (Agent Skills open standard)
+- `skills/linear-worker/scripts/linear.sh` — Safe Bash/`jq` Linear GraphQL CLI
+- `skills/linear-worker/scripts/setup.sh` — Interactive/CLI setup helper generating `.linear-worker.json` + `.env`
+- `skills/linear-worker/references/agents.md` — Per-agent discovery and isolation guide
+- `.claude/skills/linear-worker` — Symlink to `../../skills/linear-worker` (native Claude Code discovery)
+- `.agents/skills/linear-worker` — Symlink to `../../skills/linear-worker` (Codex, Antigravity, OpenCode, Pi)
+- `install.sh` — Multi-agent installer (`--agent`, `--scope`, `--copy|--symlink`, `--dry-run`, `--uninstall`)
+- `tests/test_skill.sh` — Automated verification suite
 
-## Working With the Skill
+## Working on This Repo
 
-The skill template in `.claude/skills/linear-worker.md` uses placeholder values. When installing into a real project, all `LINEAR_API_KEY`, `*_STATE_ID`, `*_PROJECT_ID`, `*_TEAM_ID`, and `*_TEAM_KEY` placeholders must be replaced with actual Linear values.
+- Edit only the canonical files inside `skills/linear-worker/` (never duplicate them into `.claude/`).
+- Never commit personal Linear UUIDs, workspace slugs, `.env`, `.linear-worker.json`, or `.claude/settings.local.json`.
+- Keep all shell scripts compatible with macOS `/bin/bash` (Bash 3.2+) and run `./tests/test_skill.sh` before committing.
 
 ## Architecture
 
-The skill splits work between the main conversation (interactive issue selection) and an isolated subagent (autonomous implementation). This is intentional — the main conversation stays lightweight while heavy coding work happens in a worktree that doesn't affect the user's working directory.
+The workflow keeps the main conversation lightweight (issue triage, selection, status update, and final summary) and runs implementation, testing, commits, and PR creation inside an isolated git worktree (`Agent` tool with `isolation: "worktree"` in Claude Code, or native/git worktree isolation on other agents).
