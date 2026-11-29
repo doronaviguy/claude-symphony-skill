@@ -1,0 +1,46 @@
+{
+  "name": "linear-worker",
+  "version": "2.2.0",
+  "description": "Multi-agent project workflow for Linear and GitHub: pick or track issues (auto-creating a board if needed), implement in isolated git worktrees, run tests, open PRs, and run automated second-model PR reviews across coding agents.",
+  "author": {
+    "name": "doronaviguy",
+    "url": "https://github.com/doronaviguy"
+  },
+  "homepage": "https://doronaviguy.github.io/claude-symphony-skill/",
+  "repository": "https://github.com/doronaviguy/claude-symphony-skill",
+  "license": "MIT",
+  "keywords": [
+    "linear",
+    "project",
+    "workflow",
+    "agents",
+    "multi-agent",
+    "git-worktree",
+    "pull-request",
+    "code-review"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Linear Worker",
+    "shortDescription": "Turn Linear tickets into tested, second-model reviewed PRs in isolated git worktrees.",
+    "longDescription": "Connect multiple coding agents (Claude Code, Codex, Antigravity, OpenCode, and Pi) to Linear and GitHub. Pick or auto-pick tickets, track conversations into new or existing issues (auto-creating a project board if missing), implement safely in isolated git worktrees, run a read-only second-model PR review with optional auto-fix, and move tickets to In Review.",
+    "developerName": "doronaviguy",
+    "category": "Productivity",
+    "capabilities": [
+      "Interactive",
+      "Write"
+    ],
+    "websiteURL": "https://doronaviguy.github.io/claude-symphony-skill/",
+    "defaultPrompt": [
+      "Run linear-worker and list open Linear Todo issues",
+      "Track this conversation in Linear and create a board if none exists",
+      "Review my open PR with a second model"
+    ],
+    "brandColor": "#818CF8",
+    "composerIcon": "./assets/logo.svg",
+    "logo": "./assets/logo.svg",
+    "screenshots": [
+      "./demo/poster.png"
+    ]
+  }
+}

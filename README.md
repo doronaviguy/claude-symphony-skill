@@ -60,9 +60,9 @@ Connecting two or more agents in `setup.sh` enables automatic cross-model PR rev
 
 You also need a Linear account and a personal API key (starts with `lin_api_`) — see [Create a Linear API Key](#2-create-a-linear-api-key) below.
 
-### 1. Install the Skill
+### 1. Install the Skill or Plugin
 
-**Option A — Cross-agent `skills` CLI (fastest):**
+**Option A — Vercel Skills Finder (`skills.sh` — works across all 5 agents):**
 
 ```bash
 npx skills add doronaviguy/claude-symphony-skill --skill linear-worker
@@ -70,7 +70,21 @@ npx skills add doronaviguy/claude-symphony-skill --skill linear-worker
 
 Add `-g` to install globally across repositories.
 
-**Option B — Clone and run `./install.sh`:**
+**Option B — Native Plugin Marketplaces (Claude Code, Codex, Antigravity):**
+
+```bash
+# Claude Code (one-step marketplace install on Claude Code 2.1.275+)
+/plugin install linear-worker --marketplace doronaviguy/claude-symphony-skill
+
+# OpenAI Codex CLI
+codex plugin marketplace add doronaviguy/claude-symphony-skill
+codex plugin add linear-worker@linear-worker-marketplace
+
+# Google Antigravity
+agy plugin install https://github.com/doronaviguy/claude-symphony-skill
+```
+
+**Option C — Clone and run `./install.sh`:**
 
 ```bash
 git clone https://github.com/doronaviguy/claude-symphony-skill.git

@@ -1052,6 +1052,61 @@ else
 fi
 
 # ===========================================================================
+# 8. Plugin Manifests, Marketplaces & Indexing Metadata
+# ===========================================================================
+printf '\n8. Plugin manifests, marketplaces, and indexing metadata\n'
+
+AGY_PLUGIN_JSON="${REPO_ROOT}/plugin.json"
+CLAUDE_PLUGIN_JSON="${REPO_ROOT}/.claude-plugin/plugin.json"
+CLAUDE_MP_JSON="${REPO_ROOT}/.claude-plugin/marketplace.json"
+CODEX_PLUGIN_JSON="${REPO_ROOT}/.codex-plugin/plugin.json"
+CODEX_MP_JSON="${REPO_ROOT}/.agents/plugins/marketplace.json"
+PLUGIN_LOGO="${REPO_ROOT}/assets/logo.svg"
+
+assert_file "$AGY_PLUGIN_JSON" "Antigravity plugin.json exists"
+assert_file "$CLAUDE_PLUGIN_JSON" "Claude Code .claude-plugin/plugin.json exists"
+assert_file "$CLAUDE_MP_JSON" "Claude Code .claude-plugin/marketplace.json exists"
+assert_file "$CODEX_PLUGIN_JSON" "Codex .codex-plugin/plugin.json exists"
+assert_file "$CODEX_MP_JSON" "Codex .agents/plugins/marketplace.json exists"
+assert_file "$PLUGIN_LOGO" "Plugin logo assets/logo.svg exists"
+
+for jf in "$AGY_PLUGIN_JSON" "$CLAUDE_PLUGIN_JSON" "$CLAUDE_MP_JSON" "$CODEX_PLUGIN_JSON" "$CODEX_MP_JSON"; do
+  if jq -e . "$jf" >/dev/null 2>&1; then
+    pass "valid JSON: ${jf#${REPO_ROOT}/}"
+  else
+    fail "invalid JSON: ${jf#${REPO_ROOT}/}"
+  fi
+done
+
+assert_eq "linear-worker" "$(jq -r '.name' "$AGY_PLUGIN_JSON")" "Antigravity plugin.json name is linear-worker"
+assert_eq "3" "$(jq -r '.suggestedPrompts | length' "$AGY_PLUGIN_JSON")" "Antigravity plugin.json includes 3 suggestedPrompts"
+assert_eq "linear-worker" "$(jq -r '.name' "$CLAUDE_PLUGIN_JSON")" "Claude plugin.json name is linear-worker"
+assert_eq "linear-worker" "$(jq -r '.plugins[0].name' "$CLAUDE_MP_JSON")" "Claude marketplace.json registers linear-worker"
+assert_eq "linear-worker" "$(jq -r '.name' "$CODEX_PLUGIN_JSON")" "Codex plugin.json name is linear-worker"
+assert_eq "linear-worker" "$(jq -r '.plugins[0].name' "$CODEX_MP_JSON")" "Codex marketplace.json registers linear-worker"
+
+# Verify indexing keywords for project, workflow, and agents across manifests & SKILL.md
+for kw in "project" "workflow" "agents"; do
+  assert_contains "$(cat "$AGY_PLUGIN_JSON")" "$kw" "Antigravity plugin.json indexed for keyword: ${kw}"
+  assert_contains "$(cat "$CLAUDE_PLUGIN_JSON")" "$kw" "Claude plugin.json indexed for keyword: ${kw}"
+  assert_contains "$(cat "$CODEX_PLUGIN_JSON")" "$kw" "Codex plugin.json indexed for keyword: ${kw}"
+  assert_contains "$fm_desc" "$kw" "SKILL.md frontmatter indexed for keyword: ${kw}"
+done
+
+# Verify README includes one-step Claude, Codex, Antigravity, and skills.sh install commands
+readme_now="$(cat "${REPO_ROOT}/README.md")"
+assert_contains "$readme_now" "/plugin install linear-worker --marketplace doronaviguy/claude-symphony-skill" "README.md includes one-step Claude Code plugin install"
+assert_contains "$readme_now" "codex plugin marketplace add doronaviguy/claude-symphony-skill" "README.md includes Codex plugin marketplace install"
+assert_contains "$readme_now" "agy plugin install https://github.com/doronaviguy/claude-symphony-skill" "README.md includes Antigravity plugin install"
+assert_contains "$readme_now" "npx skills add doronaviguy/claude-symphony-skill --skill linear-worker" "README.md includes Vercel skills.sh install"
+
+if grep -En '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|lin_api_[A-Za-z0-9]{16,}|a74f83e9f4e4' "$AGY_PLUGIN_JSON" "$CLAUDE_PLUGIN_JSON" "$CLAUDE_MP_JSON" "$CODEX_PLUGIN_JSON" "$CODEX_MP_JSON" >/dev/null 2>&1; then
+  fail "found hardcoded UUID or secret in plugin manifests"
+else
+  pass "zero hardcoded UUIDs or secrets in plugin manifests"
+fi
+
+# ===========================================================================
 # Summary
 # ===========================================================================
 printf '\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n'

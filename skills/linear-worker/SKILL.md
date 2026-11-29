@@ -1,11 +1,13 @@
 ---
 name: linear-worker
-description: Pick Linear issues, implement them in isolated git worktrees, run tests, open GitHub pull requests, run automated second-model PR reviews with an optional auto-fix loop, track the current conversation into a new or existing Linear ticket (creating a project board automatically if none exists), and move tickets to In Review across Claude Code, Codex, Antigravity, OpenCode, and Pi.
+description: Multi-agent project workflow for Linear and GitHub. Use when picking or auto-picking Linear issues, tracking a conversation into a new or existing Linear ticket (creating a project board automatically if none exists), implementing features or bugfixes in isolated git worktrees, running tests, opening GitHub PRs, or running automated second-model PR reviews with an auto-fix loop across Claude Code, Codex, Antigravity, OpenCode, and Pi coding agents.
 license: MIT
 compatibility: Requires git, gh (GitHub CLI), jq, curl, and a LINEAR_API_KEY in .env or environment. Second-model PR review uses a second installed coding agent CLI (claude, codex, agy, opencode, or pi).
 metadata:
   author: doronaviguy
   version: "2.2.0"
+  category: project-workflow
+  tags: "project, workflow, agents, multi-agent, linear, git-worktree, pull-request, code-review"
 ---
 
 # Linear Worker

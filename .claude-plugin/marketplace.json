@@ -1,0 +1,36 @@
+{
+  "name": "linear-worker-marketplace",
+  "owner": {
+    "name": "doronaviguy",
+    "url": "https://github.com/doronaviguy"
+  },
+  "metadata": {
+    "description": "Multi-agent Linear-to-PR project workflow plugins for coding agents.",
+    "version": "2.2.0"
+  },
+  "plugins": [
+    {
+      "name": "linear-worker",
+      "source": "./",
+      "description": "Multi-agent project workflow for Linear and GitHub: pick or track issues (auto-creating a board if needed), implement in isolated git worktrees, run tests, open PRs, and run automated second-model PR reviews.",
+      "version": "2.2.0",
+      "author": {
+        "name": "doronaviguy",
+        "url": "https://github.com/doronaviguy"
+      },
+      "homepage": "https://doronaviguy.github.io/claude-symphony-skill/",
+      "repository": "https://github.com/doronaviguy/claude-symphony-skill",
+      "license": "MIT",
+      "category": "productivity",
+      "tags": [
+        "linear",
+        "project",
+        "workflow",
+        "agents",
+        "multi-agent",
+        "git-worktree",
+        "code-review"
+      ]
+    }
+  ]
+}

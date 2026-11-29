@@ -1,0 +1,18 @@
+{
+  "name": "linear-worker",
+  "displayName": "Linear Worker",
+  "version": "2.2.0",
+  "description": "Multi-agent project workflow plugin for Linear and GitHub: pick or track issues (auto-creating a project board if needed), implement in isolated git worktrees, run tests, open PRs, and run automated second-model PR reviews across Claude Code, Codex, Antigravity, OpenCode, and Pi coding agents.",
+  "author": {
+    "name": "doronaviguy",
+    "url": "https://github.com/doronaviguy"
+  },
+  "homepage": "https://doronaviguy.github.io/claude-symphony-skill/",
+  "repository": "https://github.com/doronaviguy/claude-symphony-skill",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Show open Linear issues and implement the top Todo ticket in an isolated worktree",
+    "Run a second-model PR review on my latest pull request and fix blocking findings",
+    "Track this conversation in Linear, creating a project board if none exists"
+  ]
+}

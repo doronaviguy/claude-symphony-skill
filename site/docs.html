@@ -342,7 +342,7 @@ Tests:    25 passed, 0 failed</code></pre>
 
         <h3 id="install-methods">Install Methods <a class="heading-anchor" href="#install-methods" aria-label="Link to Install Methods">#</a></h3>
 
-        <h4>Option A — Cross-agent <code>skills</code> CLI (fastest)</h4>
+        <h4>Option A — Vercel Skills Finder (<code>skills.sh</code> — all 5 agents)</h4>
         <div class="code-label"><span>Project or global install via npx</span><span>bash</span></div>
         <pre><code># Install into the current repository
 npx skills add doronaviguy/claude-symphony-skill --skill linear-worker
@@ -350,7 +350,19 @@ npx skills add doronaviguy/claude-symphony-skill --skill linear-worker
 # Or install globally across repositories
 npx skills add doronaviguy/claude-symphony-skill --skill linear-worker -g</code></pre>
 
-        <h4>Option B — Clone and run <code>./install.sh</code></h4>
+        <h4>Option B — Native Plugin Marketplaces (Claude Code, Codex, Antigravity)</h4>
+        <div class="code-label"><span>Install as a registered plugin bundle</span><span>bash</span></div>
+        <pre><code># Claude Code (one-step marketplace install on Claude Code 2.1.275+)
+/plugin install linear-worker --marketplace doronaviguy/claude-symphony-skill
+
+# OpenAI Codex CLI
+codex plugin marketplace add doronaviguy/claude-symphony-skill
+codex plugin add linear-worker@linear-worker-marketplace
+
+# Google Antigravity
+agy plugin install https://github.com/doronaviguy/claude-symphony-skill</code></pre>
+
+        <h4>Option C — Clone and run <code>./install.sh</code></h4>
         <p>Use <code>install.sh</code> for full control over target agents, project vs. global scope, copy vs. symlink mode, dry-run previews, and clean uninstallation.</p>
         <div class="code-label"><span>install.sh examples</span><span>bash</span></div>
         <pre><code>git clone https://github.com/doronaviguy/claude-symphony-skill.git
